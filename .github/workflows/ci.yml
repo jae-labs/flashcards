@@ -12,15 +12,6 @@ on:
       - ".github/workflows/ci.yml"
       - ".github/workflows/release.yml"
   pull_request:
-    branches: ["main"]
-    paths:
-      - "cmd/**"
-      - "internal/**"
-      - "go.mod"
-      - "go.sum"
-      - "lefthook.yml"
-      - ".github/workflows/ci.yml"
-      - ".github/workflows/release.yml"
   workflow_dispatch:
 
 permissions:
@@ -72,6 +63,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+
+      - name: Check Go module files
+        run: go mod tidy -diff
 
       - name: Run tests
         run: go test -v -race -coverprofile=coverage.txt ./...

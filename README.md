@@ -90,6 +90,11 @@ make test
 make lint
 ```
 
+Dependabot updates Go modules and GitHub Actions weekly. Go records selected
+module versions in `go.mod` and checksums in `go.sum`; Dependabot updates both
+when needed. Run `go mod tidy` after changing dependencies and commit both
+files. CI checks that the module files are tidy and runs on all pull requests.
+
 Current hooks:
 - `pre-commit`: `gofmt`, `golangci-lint`
 - `pre-push`: `go test -v -race ./...`
