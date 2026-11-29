@@ -9,22 +9,26 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-linux:
     name: Build Linux
     runs-on: ubuntu-latest
+    env:
+      HONEYCOMB_ENABLED: ${{ secrets.HONEYCOMB_API_KEY != '' }}
     strategy:
       matrix:
         arch: [amd64, arm64]
     steps:
       - name: Honeycomb Buildevents
+        if: ${{ env.HONEYCOMB_ENABLED == 'true' }}
         uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
         with:
           apikey: ${{ secrets.HONEYCOMB_API_KEY }}
           dataset: gha-builds
           status: ${{ job.status }}
+        continue-on-error: true
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
@@ -66,16 +70,20 @@ jobs:
   build-darwin:
     name: Build macOS
     runs-on: macos-latest
+    env:
+      HONEYCOMB_ENABLED: ${{ secrets.HONEYCOMB_API_KEY != '' }}
     strategy:
       matrix:
         arch: [amd64, arm64]
     steps:
       - name: Honeycomb Buildevents
+        if: ${{ env.HONEYCOMB_ENABLED == 'true' }}
         uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
         with:
           apikey: ${{ secrets.HONEYCOMB_API_KEY }}
           dataset: gha-builds
           status: ${{ job.status }}
+        continue-on-error: true
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
@@ -108,16 +116,22 @@ jobs:
   release:
     name: Create Release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      HONEYCOMB_ENABLED: ${{ secrets.HONEYCOMB_API_KEY != '' }}
     needs: [build-linux, build-darwin]
     outputs:
       version: ${{ steps.tag.outputs.version }}
     steps:
       - name: Honeycomb Buildevents
+        if: ${{ env.HONEYCOMB_ENABLED == 'true' }}
         uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
         with:
           apikey: ${{ secrets.HONEYCOMB_API_KEY }}
           dataset: gha-builds
           status: ${{ job.status }}
+        continue-on-error: true
 
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
@@ -152,29 +166,29 @@ jobs:
             echo "No previous tag found, creating initial version: $NEW_VERSION"
           else
             # Extract version numbers and increment patch
-            VERSION=${LATEST_TAG#v}
-            MAJOR=$(echo $VERSION | cut -d. -f1)
-            MINOR=$(echo $VERSION | cut -d. -f2)
-            PATCH=$(echo $VERSION | cut -d. -f3)
+            VERSION="${LATEST_TAG#v}"
+            MAJOR=$(echo "$VERSION" | cut -d. -f1)
+            MINOR=$(echo "$VERSION" | cut -d. -f2)
+            PATCH=$(echo "$VERSION" | cut -d. -f3)
             PATCH=$((PATCH + 1))
             NEW_VERSION="v${MAJOR}.${MINOR}.${PATCH}"
             echo "Incrementing from $LATEST_TAG to $NEW_VERSION"
           fi
 
-          echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
+          echo "version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Generate changelog
         id: changelog
         run: |
           LATEST_TAG=$(git tag -l "v*.*.*" --sort=-v:refname | head -n 1)
 
-          echo "changelog<<EOF" >> $GITHUB_OUTPUT
+          echo "changelog<<EOF" >> "$GITHUB_OUTPUT"
           if [ -z "$LATEST_TAG" ]; then
-            echo "Initial release" >> $GITHUB_OUTPUT
+            echo "Initial release" >> "$GITHUB_OUTPUT"
           else
-            git log --oneline --no-decorate ${LATEST_TAG}..HEAD >> $GITHUB_OUTPUT 2>/dev/null || echo "No changes since last release" >> $GITHUB_OUTPUT
+            git log --oneline --no-decorate "${LATEST_TAG}..HEAD" >> "$GITHUB_OUTPUT" 2>/dev/null || echo "No changes since last release" >> "$GITHUB_OUTPUT"
           fi
-          echo "EOF" >> $GITHUB_OUTPUT
+          echo "EOF" >> "$GITHUB_OUTPUT"
 
       - name: Create versioned GitHub release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # ratchet:softprops/action-gh-release@v3
@@ -222,28 +236,34 @@ jobs:
   update-homebrew:
     name: Update Homebrew Tap
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      HONEYCOMB_ENABLED: ${{ secrets.HONEYCOMB_API_KEY != '' }}
     needs: release
     environment: production
     steps:
       - name: Honeycomb Buildevents
+        if: ${{ env.HONEYCOMB_ENABLED == 'true' }}
         uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
         with:
           apikey: ${{ secrets.HONEYCOMB_API_KEY }}
           dataset: gha-builds
           status: ${{ job.status }}
+        continue-on-error: true
 
       - name: Get latest release info
         id: release_info
         run: |
           VERSION="${{ needs.release.outputs.version }}"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
           # Download the darwin-arm64 binary to calculate SHA256
           curl -L -o flashcards-darwin-arm64 \
             "https://github.com/jae-labs/flashcards/releases/download/${VERSION}/flashcards-darwin-arm64"
 
           SHA256_ARM64=$(sha256sum flashcards-darwin-arm64 | awk '{print $1}')
-          echo "sha256_arm64=$SHA256_ARM64" >> $GITHUB_OUTPUT
+          echo "sha256_arm64=$SHA256_ARM64" >> "$GITHUB_OUTPUT"
           echo "Darwin ARM64 SHA256: $SHA256_ARM64"
 
           # Download the darwin-amd64 binary to calculate SHA256
@@ -251,7 +271,7 @@ jobs:
             "https://github.com/jae-labs/flashcards/releases/download/${VERSION}/flashcards-darwin-amd64"
 
           SHA256_AMD64=$(sha256sum flashcards-darwin-amd64 | awk '{print $1}')
-          echo "sha256_amd64=$SHA256_AMD64" >> $GITHUB_OUTPUT
+          echo "sha256_amd64=$SHA256_AMD64" >> "$GITHUB_OUTPUT"
           echo "Darwin AMD64 SHA256: $SHA256_AMD64"
 
       - name: Checkout Homebrew tap
