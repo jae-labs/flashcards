@@ -14,6 +14,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -21,16 +25,17 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    env:
+      HONEYCOMB_ENABLED: ${{ secrets.HONEYCOMB_API_KEY != '' }}
     steps:
       - name: Honeycomb Buildevents
-        if: ${{ env.HONEYCOMB_API_KEY != '' }}
+        if: ${{ env.HONEYCOMB_ENABLED == 'true' }}
         uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
-        env:
-          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
         with:
-          apikey: ${{ env.HONEYCOMB_API_KEY }}
+          apikey: ${{ secrets.HONEYCOMB_API_KEY }}
           dataset: gha-builds
           status: ${{ job.status }}
+        continue-on-error: true
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
@@ -41,6 +46,12 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
+      - name: Install actionlint
+        run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+
+      - name: Lint GitHub Actions workflows
+        run: actionlint
+
       - name: golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # ratchet:golangci/golangci-lint-action@v9
         with:
@@ -50,16 +61,17 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    env:
+      HONEYCOMB_ENABLED: ${{ secrets.HONEYCOMB_API_KEY != '' }}
     steps:
       - name: Honeycomb Buildevents
-        if: ${{ env.HONEYCOMB_API_KEY != '' }}
+        if: ${{ env.HONEYCOMB_ENABLED == 'true' }}
         uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
-        env:
-          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
         with:
-          apikey: ${{ env.HONEYCOMB_API_KEY }}
+          apikey: ${{ secrets.HONEYCOMB_API_KEY }}
           dataset: gha-builds
           status: ${{ job.status }}
+        continue-on-error: true
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
@@ -86,6 +98,8 @@ jobs:
   build:
     name: Build
     runs-on: ${{ matrix.os }}
+    env:
+      HONEYCOMB_ENABLED: ${{ secrets.HONEYCOMB_API_KEY != '' }}
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
@@ -96,14 +110,13 @@ jobs:
             arch: arm64
     steps:
       - name: Honeycomb Buildevents
-        if: ${{ env.HONEYCOMB_API_KEY != '' }}
+        if: ${{ env.HONEYCOMB_ENABLED == 'true' }}
         uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
-        env:
-          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
         with:
-          apikey: ${{ env.HONEYCOMB_API_KEY }}
+          apikey: ${{ secrets.HONEYCOMB_API_KEY }}
           dataset: gha-builds
           status: ${{ job.status }}
+        continue-on-error: true
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
@@ -126,16 +139,17 @@ jobs:
   security:
     name: Security Scan
     runs-on: ubuntu-latest
+    env:
+      HONEYCOMB_ENABLED: ${{ secrets.HONEYCOMB_API_KEY != '' }}
     steps:
       - name: Honeycomb Buildevents
-        if: ${{ env.HONEYCOMB_API_KEY != '' }}
+        if: ${{ env.HONEYCOMB_ENABLED == 'true' }}
         uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
-        env:
-          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
         with:
-          apikey: ${{ env.HONEYCOMB_API_KEY }}
+          apikey: ${{ secrets.HONEYCOMB_API_KEY }}
           dataset: gha-builds
           status: ${{ job.status }}
+        continue-on-error: true
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
