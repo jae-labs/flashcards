@@ -3,16 +3,16 @@
 </p>
 
 <p align="center">
-<a href="https://codecov.io/gh/jae-labs/flashcards"><img src="https://codecov.io/gh/jae-labs/flashcards/branch/main/graph/badge.svg" alt="codecov"></a>
+<a href="https://github.com/jae-labs/flashcards/actions/workflows/ci.yml"><img src="https://github.com/jae-labs/flashcards/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+<a href="https://github.com/jae-labs/flashcards/actions/workflows/release.yml"><img src="https://github.com/jae-labs/flashcards/actions/workflows/release.yml/badge.svg" alt="Release"></a>
+<a href="https://github.com/jae-labs/flashcards/releases"><img src="https://img.shields.io/github/v/release/jae-labs/flashcards" alt="GitHub release"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/jae-labs/flashcards" alt="License"></a>
 <a href="https://github.com/jae-labs/flashcards/issues"><img src="https://img.shields.io/github/issues/jae-labs/flashcards" alt="GitHub issues"></a>
 <a href="https://github.com/jae-labs/flashcards/stargazers"><img src="https://img.shields.io/github/stars/jae-labs/flashcards" alt="GitHub stars"></a>
 <a href="https://github.com/jae-labs/flashcards/network"><img src="https://img.shields.io/github/forks/jae-labs/flashcards" alt="GitHub forks"></a>
 <a href="https://github.com/jae-labs/flashcards/releases"><img src="https://img.shields.io/github/downloads/jae-labs/flashcards/total" alt="Downloads"></a>
-<a href="https://github.com/jae-labs/flashcards/actions/workflows/ci.yml"><img src="https://github.com/jae-labs/flashcards/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-<a href="https://github.com/jae-labs/flashcards/actions/workflows/release.yml"><img src="https://github.com/jae-labs/flashcards/actions/workflows/release.yml/badge.svg" alt="Release"></a>
+<a href="https://codecov.io/gh/jae-labs/flashcards"><img src="https://codecov.io/gh/jae-labs/flashcards/branch/main/graph/badge.svg" alt="codecov"></a>
 <a href="https://goreportcard.com/report/github.com/jae-labs/flashcards"><img src="https://goreportcard.com/badge/github.com/jae-labs/flashcards" alt="Go Report Card"></a>
-<a href="LICENSE"><img src="https://img.shields.io/github/license/jae-labs/flashcards" alt="License"></a>
-<a href="https://github.com/jae-labs/flashcards/releases"><img src="https://img.shields.io/github/v/release/jae-labs/flashcards" alt="GitHub release"></a>
 <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/jae-labs/flashcards" alt="Go Version"></a>
 <a href="https://buymeacoffee.com/luiz1361"><img src="https://img.shields.io/badge/Buy%20Me%20A%20Coffee-donate-orange.svg?logo=buymeacoffee" alt="Buy Me A Coffee"></a>
 </p>
