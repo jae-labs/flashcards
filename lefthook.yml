@@ -1,20 +1,26 @@
+---
 # Lefthook Git Hooks
 # https://github.com/evilmartians/lefthook
 #
 # Tool versions are pinned via mise (see mise.toml).
 
 pre-commit:
-  parallel: false
-  commands:
-    go-fmt:
+  jobs:
+    - name: go-fmt
       glob: "**/*.go"
       run: gofmt -w {staged_files}
-    go-lint:
+      stage_fixed: true
+    - name: go-lint
       glob: "**/*.go"
       run: golangci-lint run --timeout=5m
+    - name: github-actions-lint
+      glob: ".github/workflows/*.{yml,yaml}"
+      run: actionlint {staged_files}
+    - name: secrets-scan
+      run: gitleaks protect --staged --redact --verbose
 
 pre-push:
-  commands:
-    go-test:
+  jobs:
+    - name: go-test
       glob: "**/*.go"
       run: go test -v -race ./...
