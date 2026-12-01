@@ -2,7 +2,7 @@
 # Lefthook Git Hooks
 # https://github.com/evilmartians/lefthook
 #
-# Tool versions are pinned via mise (see mise.toml).
+# Go version is pinned in go.mod (read natively by mise and CI).
 
 pre-commit:
   jobs:
