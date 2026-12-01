@@ -168,3 +168,15 @@ jobs:
           format: "sarif"
           output: "trivy-results.sarif"
         continue-on-error: true
+
+  repository-checks:
+    name: Repository checks
+    if: ${{ always() }}
+    needs: [lint, test, build, security]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require all CI jobs to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null
