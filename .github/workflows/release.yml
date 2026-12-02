@@ -1,4 +1,5 @@
 name: Release
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'Release dry run' || 'Release' }}
 
 on:
   push:
@@ -6,6 +7,11 @@ on:
       - main
   workflow_dispatch:
     inputs:
+      dry_run:
+        description: "Build and smoke-test without signing, publishing, or updating Homebrew"
+        required: false
+        default: false
+        type: boolean
       version:
         description: "Optional version override (e.g. v1.1.0); leave blank to auto-bump patch"
         required: false
@@ -15,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'release-dry-run' || 'release' }}
   cancel-in-progress: false
 
 jobs:
@@ -148,7 +154,7 @@ jobs:
 
   attest-release:
     name: Attest release artifacts
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || !inputs.dry_run)
     runs-on: ubuntu-latest
     needs: [build-linux, build-darwin]
     permissions:
