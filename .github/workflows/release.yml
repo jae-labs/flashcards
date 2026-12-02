@@ -293,6 +293,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
             cp flashcards.rb "$RUNNER_TEMP/flashcards-formula.rb"
+            git restore flashcards.rb
             git fetch origin "refs/heads/$branch:refs/remotes/origin/$branch"
             git switch -c "$branch" "origin/$branch"
             cp "$RUNNER_TEMP/flashcards-formula.rb" flashcards.rb
