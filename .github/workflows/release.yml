@@ -122,6 +122,54 @@ jobs:
             cmd/flashcards/dist/flashcards-darwin-${{ matrix.arch }}.tar.gz
             cmd/flashcards/dist/flashcards-darwin-${{ matrix.arch }}
 
+  attest-release:
+    name: Attest release artifacts
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    needs: [build-linux, build-darwin]
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download platform build artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # ratchet:actions/download-artifact@v8
+        with:
+          pattern: flashcards-*
+          merge-multiple: true
+          path: dist
+
+      - name: Verify the release asset set
+        shell: bash
+        run: |
+          shopt -s nullglob
+          assets=(dist/*)
+          if [ "${#assets[@]}" -ne 8 ]; then
+            echo "Expected exactly eight release assets." >&2
+            exit 1
+          fi
+          for os in linux darwin; do
+            for arch in amd64 arm64; do
+              asset="dist/flashcards-$os-$arch"
+              if [[ ! -f "$asset" || ! -s "$asset" || ! -f "$asset.tar.gz" || ! -s "$asset.tar.gz" ]]; then
+                echo "Missing or empty release asset for $os/$arch." >&2
+                exit 1
+              fi
+            done
+          done
+
+      - name: Attest the published binaries and archives
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # ratchet:actions/attest@v4.2.2
+        with:
+          subject-path: dist/flashcards-*
+
+      - name: Upload the exact attested assets for publication
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # ratchet:actions/upload-artifact@v7
+        with:
+          name: attested-flashcards-release
+          path: dist/flashcards-*
+          if-no-files-found: error
+
   release:
     name: Create Release
     runs-on: ubuntu-latest
@@ -129,7 +177,7 @@ jobs:
       contents: write
     env:
       HONEYCOMB_ENABLED: ${{ secrets.HONEYCOMB_API_KEY != '' }}
-    needs: [build-linux, build-darwin]
+    needs: attest-release
     outputs:
       version: ${{ steps.version.outputs.tag }}
     steps:
@@ -148,17 +196,11 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Download all artifacts
+      - name: Download attested release assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # ratchet:actions/download-artifact@v8
         with:
-          path: artifacts
-
-      - name: Organize release files
-        run: |
-          mkdir -p dist
-          find artifacts -name "*.tar.gz" -exec cp {} dist/ \;
-          find artifacts -name "flashcards-*" -type f ! -name "*.tar.gz" -exec cp {} dist/ \;
-          ls -lh dist/
+          name: attested-flashcards-release
+          path: dist
 
       - name: Compute next version
         id: version
