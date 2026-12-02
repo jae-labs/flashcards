@@ -291,10 +291,19 @@ jobs:
           branch="automation/flashcards-${VERSION}"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git switch -c "$branch"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            cp flashcards.rb "$RUNNER_TEMP/flashcards-formula.rb"
+            git fetch origin "refs/heads/$branch:refs/remotes/origin/$branch"
+            git switch -c "$branch" "origin/$branch"
+            cp "$RUNNER_TEMP/flashcards-formula.rb" flashcards.rb
+          else
+            git switch -c "$branch"
+          fi
           git add flashcards.rb
-          git commit -m "Update flashcards to $VERSION"
-          git push origin "HEAD:refs/heads/$branch"
+          if ! git diff --cached --quiet; then
+            git commit -m "Update flashcards to $VERSION"
+            git push origin "HEAD:refs/heads/$branch"
+          fi
           if ! gh pr list --repo jae-labs/homebrew-formulae --head "$branch" --base main --state open --json number --jq '.[0].number' | grep -q .; then
             gh pr create --repo jae-labs/homebrew-formulae --head "$branch" --base main \
               --title "Update flashcards to $VERSION" \
