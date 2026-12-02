@@ -9,6 +9,7 @@ on:
       - "go.mod"
       - "go.sum"
       - "lefthook.yml"
+      - "scripts/smoke-release.py"
       - ".github/workflows/ci.yml"
       - ".github/workflows/release.yml"
   pull_request:
@@ -127,14 +128,39 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      - name: Build
+      - name: Build and package
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
         run: |
-          cd cmd/flashcards
-          if [[ "${{ matrix.os }}" == "ubuntu-latest" ]]; then
-            CC=gcc CGO_ENABLED=1 GOOS=linux GOARCH=${{ matrix.arch }} go build -v .
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            target_os=linux
+            export CC=gcc
           else
-            CGO_ENABLED=1 GOOS=darwin GOARCH=${{ matrix.arch }} go build -v .
+            target_os=darwin
           fi
+          asset="flashcards-$target_os-$TARGET_ARCH"
+          cd cmd/flashcards
+          mkdir -p dist
+          CGO_ENABLED=1 GOOS="$target_os" GOARCH="$TARGET_ARCH" \
+            go build -v -ldflags="-s -w" -o "dist/$asset"
+          tar -czf "dist/$asset.tar.gz" -C dist "$asset"
+
+      - name: Smoke installed archive
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            target_os=linux
+          else
+            target_os=darwin
+          fi
+          flags=()
+          # macos-latest is ARM64; the AMD64 build is cross-checked without execution.
+          if [ "$target_os/$TARGET_ARCH" = "darwin/amd64" ]; then
+            flags+=(--allow-cross)
+          fi
+          python3 scripts/smoke-release.py "cmd/flashcards/dist/flashcards-$target_os-$TARGET_ARCH.tar.gz" \
+            --os "$target_os" --arch "$TARGET_ARCH" "${flags[@]}"
 
   security:
     name: Security Scan
