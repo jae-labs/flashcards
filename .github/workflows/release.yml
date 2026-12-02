@@ -220,7 +220,7 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
           # Download the darwin-arm64 binary to calculate SHA256
-          curl -L -o flashcards-darwin-arm64 \
+          curl --fail --location --retry 3 -o flashcards-darwin-arm64 \
             "https://github.com/jae-labs/flashcards/releases/download/${VERSION}/flashcards-darwin-arm64"
 
           SHA256_ARM64=$(sha256sum flashcards-darwin-arm64 | awk '{print $1}')
@@ -228,7 +228,7 @@ jobs:
           echo "Darwin ARM64 SHA256: $SHA256_ARM64"
 
           # Download the darwin-amd64 binary to calculate SHA256
-          curl -L -o flashcards-darwin-amd64 \
+          curl --fail --location --retry 3 -o flashcards-darwin-amd64 \
             "https://github.com/jae-labs/flashcards/releases/download/${VERSION}/flashcards-darwin-amd64"
 
           SHA256_AMD64=$(sha256sum flashcards-darwin-amd64 | awk '{print $1}')
@@ -277,11 +277,36 @@ jobs:
 
           cat homebrew-formulae/flashcards.rb
 
-      - name: Commit and push changes
+      - name: Open Homebrew update pull request
+        env:
+          GH_TOKEN: ${{ secrets.FLASHCARDS_HOMEBREW_TAP_TOKEN }}
+          VERSION: ${{ steps.release_info.outputs.version }}
         run: |
+          set -euo pipefail
           cd homebrew-formulae
+          if git diff --quiet -- flashcards.rb; then
+            echo "Formula already matches this release."
+            exit 0
+          fi
+          branch="automation/flashcards-${VERSION}"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            cp flashcards.rb "$RUNNER_TEMP/flashcards-formula.rb"
+            git restore flashcards.rb
+            git fetch origin "refs/heads/$branch:refs/remotes/origin/$branch"
+            git switch -c "$branch" "origin/$branch"
+            cp "$RUNNER_TEMP/flashcards-formula.rb" flashcards.rb
+          else
+            git switch -c "$branch"
+          fi
           git add flashcards.rb
-          git commit -m "Update flashcards to ${{ steps.release_info.outputs.version }}" || exit 0
-          git push
+          if ! git diff --cached --quiet; then
+            git commit -m "Update flashcards to $VERSION"
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          if ! gh pr list --repo jae-labs/homebrew-formulae --head "$branch" --base main --state open --json number --jq '.[0].number' | grep -q .; then
+            gh pr create --repo jae-labs/homebrew-formulae --head "$branch" --base main \
+              --title "Update flashcards to $VERSION" \
+              --body "Updates the formula to Flashcards $VERSION. CI verifies both release asset checksums."
+          fi
