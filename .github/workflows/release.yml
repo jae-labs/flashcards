@@ -67,6 +67,18 @@ jobs:
           cd cmd/flashcards/dist
           tar -czf flashcards-linux-${{ matrix.arch }}.tar.gz flashcards-linux-${{ matrix.arch }}
 
+      - name: Smoke packaged release artifact
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          flags=()
+          # Linux ARM64 is cross-built on an AMD64 runner.
+          if [ "$TARGET_ARCH" = "arm64" ]; then
+            flags+=(--allow-cross)
+          fi
+          python3 scripts/smoke-release.py "cmd/flashcards/dist/flashcards-linux-$TARGET_ARCH.tar.gz" \
+            --os "linux" --arch "$TARGET_ARCH" "${flags[@]}"
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # ratchet:actions/upload-artifact@v7
         with:
@@ -113,6 +125,18 @@ jobs:
         run: |
           cd cmd/flashcards/dist
           tar -czf flashcards-darwin-${{ matrix.arch }}.tar.gz flashcards-darwin-${{ matrix.arch }}
+
+      - name: Smoke packaged release artifact
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          flags=()
+          # macos-latest is ARM64; AMD64 is cross-built.
+          if [ "$TARGET_ARCH" = "amd64" ]; then
+            flags+=(--allow-cross)
+          fi
+          python3 scripts/smoke-release.py "cmd/flashcards/dist/flashcards-darwin-$TARGET_ARCH.tar.gz" \
+            --os "darwin" --arch "$TARGET_ARCH" "${flags[@]}"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # ratchet:actions/upload-artifact@v7
