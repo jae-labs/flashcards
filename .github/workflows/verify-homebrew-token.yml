@@ -1,0 +1,44 @@
+name: Verify Homebrew token
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify-token:
+    name: Verify Homebrew token
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify tap branch and pull request permissions
+        env:
+          GH_TOKEN: ${{ secrets.FLASHCARDS_HOMEBREW_TAP_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::The tap token is not available to this PR workflow."
+            exit 1
+          fi
+          repo=jae-labs/homebrew-formulae
+          branch="verify/ci-token-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          pr=""
+          created=false
+          cleanup() {
+            if [[ -n "$pr" ]]; then
+              gh pr close "$pr" --repo "$repo" >/dev/null || echo "::warning::Could not close test PR: $pr"
+            fi
+            if [[ "$created" == true ]]; then
+              gh api -X DELETE "repos/$repo/git/refs/heads/$branch" >/dev/null || echo "::warning::Could not delete test branch: $branch"
+            fi
+          }
+          trap cleanup EXIT
+          sha="$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)"
+          gh api -X POST "repos/$repo/git/refs" -f "ref=refs/heads/$branch" -f "sha=$sha" >/dev/null
+          created=true
+          content="$(printf 'Temporary token verification.\n' | base64 | tr -d '\n')"
+          gh api -X PUT "repos/$repo/contents/.ci-token-verification.txt" \
+            -f "message=Verify CI token permissions" -f "branch=$branch" -f "content=$content" >/dev/null
+          pr="$(gh pr create --repo "$repo" --base main --head "$branch" --draft \
+            --title "Verify CI token permissions" --body "Temporary permission check; automatically closed.")"
+          echo "Successfully created a temporary branch and draft PR."
