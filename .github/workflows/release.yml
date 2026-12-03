@@ -327,13 +327,11 @@ jobs:
             echo "Invalid release tag or SHA-256 digest; refusing to write the formula." >&2
             exit 1
           fi
-          FORMULA_VERSION="${RELEASE_TAG#v}"
 
           cat > homebrew-formulae/flashcards.rb << FORMULA
           class Flashcards < Formula
             desc "AI-powered CLI for studying with flashcards"
             homepage "https://github.com/jae-labs/flashcards"
-            version "${FORMULA_VERSION}"
             license "MIT"
 
             if OS.mac?
