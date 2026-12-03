@@ -315,34 +315,41 @@ jobs:
           path: homebrew-formulae
 
       - name: Update formula
+        env:
+          RELEASE_TAG: ${{ steps.release_info.outputs.version }}
+          SHA256_ARM64: ${{ steps.release_info.outputs.sha256_arm64 }}
+          SHA256_AMD64: ${{ steps.release_info.outputs.sha256_amd64 }}
+        shell: bash
         run: |
-          VERSION="${{ steps.release_info.outputs.version }}"
-          SHA256_ARM64="${{ steps.release_info.outputs.sha256_arm64 }}"
-          SHA256_AMD64="${{ steps.release_info.outputs.sha256_amd64 }}"
+          set -euo pipefail
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9]+)*$ &&
+                  "$SHA256_ARM64" =~ ^[0-9a-f]{64}$ && "$SHA256_AMD64" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "Invalid release tag or SHA-256 digest; refusing to write the formula." >&2
+            exit 1
+          fi
 
           cat > homebrew-formulae/flashcards.rb << FORMULA
           class Flashcards < Formula
-            desc 'Flashcards - AI-powered flashcards CLI'
-            homepage 'https://github.com/jae-labs/flashcards'
-            version '${VERSION}'
-            license 'MIT'
+            desc "AI-powered CLI for studying with flashcards"
+            homepage "https://github.com/jae-labs/flashcards"
+            license "MIT"
 
             if OS.mac?
               if Hardware::CPU.arm?
-                url "https://github.com/jae-labs/flashcards/releases/download/${VERSION}/flashcards-darwin-arm64"
-                sha256 '${SHA256_ARM64}'
+                url "https://github.com/jae-labs/flashcards/releases/download/${RELEASE_TAG}/flashcards-darwin-arm64"
+                sha256 "${SHA256_ARM64}"
               elsif Hardware::CPU.intel?
-                url "https://github.com/jae-labs/flashcards/releases/download/${VERSION}/flashcards-darwin-amd64"
-                sha256 '${SHA256_AMD64}'
+                url "https://github.com/jae-labs/flashcards/releases/download/${RELEASE_TAG}/flashcards-darwin-amd64"
+                sha256 "${SHA256_AMD64}"
               end
             end
 
             def install
-              bin.install Dir['flashcards-*'].first => 'flashcards'
+              bin.install Dir["flashcards-*"].first => "flashcards"
             end
 
             test do
-              system "#{bin}/flashcards", '--version'
+              system "#{bin}/flashcards", "--version"
             end
           end
           FORMULA
