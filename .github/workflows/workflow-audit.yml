@@ -1,0 +1,67 @@
+---
+name: Workflow security advisory
+
+"on":
+  pull_request:
+    paths:
+      - ".github/workflows/**/*.yml"
+      - ".github/workflows/**/*.yaml"
+      - ".github/workflow-examples/**/*.yml"
+      - ".github/workflow-examples/**/*.yaml"
+      - ".github/actions/**/action.yml"
+      - ".github/actions/**/action.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: zizmor (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install pinned zizmor
+        shell: bash
+        run: |
+          version=v1.33.1
+          filename=zizmor-x86_64-unknown-linux-gnu.tar.gz
+          archive="$RUNNER_TEMP/$filename"
+          curl -fsSL --retry 3 -o "$archive" \
+            "https://github.com/zizmorcore/zizmor/releases/download/$version/$filename"
+          printf '%s  %s\n' 3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43 \
+            "$archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" zizmor
+          "$RUNNER_TEMP/zizmor" --version
+
+      - name: Audit workflows and local actions offline
+        shell: bash
+        run: |
+          git ls-files -z -- .github/workflows .github/workflow-examples \
+            ':(glob).github/actions/**/action.yml' ':(glob).github/actions/**/action.yaml' \
+            > "$RUNNER_TEMP/workflow-inputs"
+          workflows=()
+          while IFS= read -r -d '' path; do
+            if [[ ( "$path" == *.yml || "$path" == *.yaml ) && -f "$path" && ! -L "$path" ]]; then
+              workflows+=("./$path")
+            fi
+          done < "$RUNNER_TEMP/workflow-inputs"
+          if [[ ${#workflows[@]} -eq 0 ]]; then
+            echo 'No workflow and action definitions to audit.'
+            exit 0
+          fi
+
+          # Treat findings as advice; surface tool or parsing errors separately.
+          echo "Auditing ${#workflows[@]} tracked workflow and action definitions."
+          stop_token=$(cat /proc/sys/kernel/random/uuid)
+          printf '::stop-commands::%s\n' "$stop_token"
+          result=0
+          env -i PATH="$PATH" HOME="$RUNNER_TEMP" \
+            "$RUNNER_TEMP/zizmor" --offline --no-config --strict-collection \
+            --no-exit-codes --color never --format plain "${workflows[@]}" || result=$?
+          printf '::%s::\n' "$stop_token"
+          exit "$result"
