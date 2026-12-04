@@ -18,11 +18,10 @@
 <a href="https://buymeacoffee.com/luiz1361"><img src="https://img.shields.io/badge/Buy%20Me%20A%20Coffee-donate-orange.svg?logo=buymeacoffee" alt="Buy Me A Coffee"></a>
 </p>
 
-
-
 Flashcards is a fast, minimal command-line tool for turning your notes into interactive flashcards and reviewing them with spaced repetition. Simply point Flashcards at your folder of markdown notes, and it uses Ollama's local AI models (LLMs) to automatically generate flashcards and quiz you in a colorful terminal interface. Flashcards is written in Go for minimal dependencies—all you need is the Ollama App from [ollama.com](https://ollama.com) and the compiled binary from this repository. No cloud, no subscriptions, no hidden costs.
 
 **Why Flashcards?**
+
 - Effortlessly convert your markdown notes into flashcards using local AI (LLM)
 - Review and reinforce knowledge with spaced repetition
 - Enjoy a distraction-free, user-friendly terminal experience
@@ -34,44 +33,49 @@ Designed for simplicity, privacy, and security. Runs entirely offline and stores
 
 ## Quick Start
 
-
 1. **Install Ollama Desktop:**
-  - Download and install from [ollama.com](http://ollama.com/)
+
+   - Download and install from [ollama.com](http://ollama.com/)
 
 2. **Pull the llama3.1 model:**
-  ```bash
-  ollama pull llama3.1
-  ```
+
+   ```bash
+   ollama pull llama3.1
+   ```
 
 3. **Install Flashcards:**
 
-  * **Option A: Using Homebrew (Recommended)**  
-  ```bash
-  brew tap jae-labs/formulae
-  brew install flashcards
-  ```  
-  > [!TIP]  
-  > This is the easiest way—it sets up everything automatically eg. PATH, upgrades, etc. If you don't have Homebrew, install it first from [brew.sh](https://brew.sh).
+   - **Option A: Using Homebrew (Recommended)**
 
-  * **Option B: Using the install script**  
-  ```bash
-  curl -fsSL https://raw.githubusercontent.com/jae-labs/flashcards/refs/heads/main/install.sh | bash
-  ```
+     ```bash
+     brew tap jae-labs/formulae
+     brew install flashcards
+     ```
+
+     > [!TIP]
+     > This is the easiest way—it sets up everything automatically eg. PATH, upgrades, etc. If you don't have Homebrew, install it first from [brew.sh](https://brew.sh).
+
+   - **Option B: Using the install script**
+
+     ```bash
+     curl -fsSL https://raw.githubusercontent.com/jae-labs/flashcards/refs/heads/main/install.sh | bash
+     ```
 
 4. **Generate flashcards from your markdown notes**
 
-  ```bash
-  # From a directory (recursive)
-  flashcards generate --path /path/to/notes
+   ```bash
+   # From a directory (recursive)
+   flashcards generate --path /path/to/notes
 
-  # From a single file
-  flashcards generate --path /path/to/notes/file.md
-  ```
+   # From a single file
+   flashcards generate --path /path/to/notes/file.md
+   ```
 
 5. **Review your flashcards:**
-  ```bash
-  flashcards
-  ```
+
+   ```bash
+   flashcards
+   ```
 
 That's it! No extra configuration needed. It will use the local Ollama API and store flashcards in a SQLite database.
 
@@ -97,18 +101,22 @@ when needed. Run `go mod tidy` after changing dependencies and commit both
 files. CI checks that the module files are tidy and runs on all pull requests.
 
 Current hooks:
+
 - `pre-commit`: `gofmt`, `golangci-lint`
 - `pre-push`: `go test -v -race ./...`
 
 ## Admin Mode
 
-Flashcard's database management with full CRUD (Create, Read, Update, Delete) capabilities. 
+Flashcard's database management with full CRUD (Create, Read, Update, Delete) capabilities.
 
 **Launch admin mode:**
+
 ```bash
 flashcards admin
 ```
+
 **Use Cases:**
+
 - Manually create flashcards without generating from markdown
 - Fix typos or improve existing flashcards
 - Remove outdated or duplicate cards
@@ -127,40 +135,34 @@ flashcards admin
 | No Extra Configuration         | Works out-of-the-box with minimal setup              |
 
 ## FAQ
-<details>
-<summary>What are the system requirements?</summary>
+
+### What are the system requirements?
+
 Tested on a MacBook M2 with 16GB of RAM using the llama3.1 model. Performance and compatibility may vary on other systems.
-</details>
 
-<details>
-<summary>What platforms are supported?</summary>
+### What platforms are supported?
+
 Any platform supported by the Ollama App (tested on macOS)
-</details>
 
-<details>
-<summary>Do I need an internet connection?</summary>
+### Do I need an internet connection?
+
 No, Ollama runs locally.
-</details>
 
-<details>
-<summary>Where are flashcards stored?</summary>
-Flashcards are stored in a local SQLite database file located at <code>~/.flashcards/flashcards.db</code>.
-</details>
+### Where are flashcards stored?
 
-<details>
-<summary>Can I use my own markdown files?</summary>
+Flashcards are stored in a local SQLite database file located at `~/.flashcards/flashcards.db`.
+
+### Can I use my own markdown files?
+
 Yes, just point Flashcards to your folder containing your markdown files.
-</details>
 
-<details>
-<summary>How do I update the Ollama model?</summary>
+### How do I update the Ollama model?
+
 Use `ollama pull <model>` to update or change models.
-</details>
 
-<details>
-<summary>How do I change the default Ollama model?</summary>
+### How do I change the default Ollama model?
+
 You can use the `--model` flag to specify the Ollama model for flashcard generation.
-</details>
 
 ## Screenshots
 
@@ -169,13 +171,17 @@ Below are some screenshots of Flashcards in action:
 ![Review](screenshots/review.png)
 
 ## Contributing
+
 See [CONTRIBUTING.md](https://github.com/jae-labs/flashcards?tab=contributing-ov-file).
 
 ## Agent Notes
+
 See [AGENTS.md](AGENTS.md).
 
 ## License
+
 See [LICENSE](LICENSE).
 
 ## Star History
+
 [![Star History Chart](https://api.star-history.com/svg?repos=jae-labs/flashcards&type=date&legend=top-left)](https://www.star-history.com/#jae-labs/flashcards&type=date&legend=top-left)
