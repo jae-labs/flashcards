@@ -14,7 +14,6 @@
 <a href="https://codecov.io/gh/jae-labs/flashcards"><img src="https://codecov.io/gh/jae-labs/flashcards/branch/main/graph/badge.svg" alt="codecov"></a>
 <a href="https://pkg.go.dev/github.com/jae-labs/flashcards"><img
   src="https://pkg.go.dev/badge/github.com/jae-labs/flashcards.svg" alt="Go Reference"></a>
-<a href="https://goreportcard.com/report/github.com/jae-labs/flashcards"><img src="https://goreportcard.com/badge/github.com/jae-labs/flashcards" alt="Go Report Card"></a>
 <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/jae-labs/flashcards" alt="Go Version"></a>
 <a href="https://buymeacoffee.com/luiz1361"><img src="https://img.shields.io/badge/Buy%20Me%20A%20Coffee-donate-orange.svg?logo=buymeacoffee" alt="Buy Me A Coffee"></a>
 </p>
