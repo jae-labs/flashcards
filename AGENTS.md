@@ -20,7 +20,9 @@ Flashcards is a Go CLI that generates and reviews local flashcards with Ollama, 
 - preserve package boundaries
 - keep imports on module path `github.com/jae-labs/flashcards/...`
 - add tests for logic changes
+- every time code changes, scan and update affected docs, tests, and CI workflows in the same change
 - do not mix unrelated cleanup into feature work
+- all code changes must go through a pull request with passing CI checks; merge only after CI passes
 
 ## Validate before done
 
@@ -32,15 +34,12 @@ make lint
 
 ## Git hooks
 
-This repo uses Lefthook via `lefthook.yml`.
+This repo uses Lefthook via `lefthook.yml` (formatting, `golangci-lint`, `actionlint`, `gitleaks` on `pre-commit`, and race-enabled `go test` on `pre-push`):
 
 ```bash
 lefthook install
+lefthook run pre-commit
 ```
-
-Current hooks:
-- `pre-commit`: `gofmt`, `golangci-lint`
-- `pre-push`: `go test -v -race ./...`
 
 ## Notes for agents
 
