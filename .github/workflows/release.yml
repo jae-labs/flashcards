@@ -1,4 +1,5 @@
 name: Release
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'Release dry run' || 'Release' }}
 
 on:
   push:
@@ -6,6 +7,11 @@ on:
       - main
   workflow_dispatch:
     inputs:
+      dry_run:
+        description: "Build and smoke-test without signing, publishing, or updating Homebrew"
+        required: false
+        default: false
+        type: boolean
       version:
         description: "Optional version override (e.g. v1.1.0); leave blank to auto-bump patch"
         required: false
@@ -15,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'release-dry-run' || 'release' }}
   cancel-in-progress: false
 
 jobs:
@@ -67,6 +73,18 @@ jobs:
           cd cmd/flashcards/dist
           tar -czf flashcards-linux-${{ matrix.arch }}.tar.gz flashcards-linux-${{ matrix.arch }}
 
+      - name: Smoke packaged release artifact
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          flags=()
+          # Linux ARM64 is cross-built on an AMD64 runner.
+          if [ "$TARGET_ARCH" = "arm64" ]; then
+            flags+=(--allow-cross)
+          fi
+          python3 scripts/smoke-release.py "cmd/flashcards/dist/flashcards-linux-$TARGET_ARCH.tar.gz" \
+            --os "linux" --arch "$TARGET_ARCH" "${flags[@]}"
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # ratchet:actions/upload-artifact@v7
         with:
@@ -114,6 +132,18 @@ jobs:
           cd cmd/flashcards/dist
           tar -czf flashcards-darwin-${{ matrix.arch }}.tar.gz flashcards-darwin-${{ matrix.arch }}
 
+      - name: Smoke packaged release artifact
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          flags=()
+          # macos-latest is ARM64; AMD64 is cross-built.
+          if [ "$TARGET_ARCH" = "amd64" ]; then
+            flags+=(--allow-cross)
+          fi
+          python3 scripts/smoke-release.py "cmd/flashcards/dist/flashcards-darwin-$TARGET_ARCH.tar.gz" \
+            --os "darwin" --arch "$TARGET_ARCH" "${flags[@]}"
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # ratchet:actions/upload-artifact@v7
         with:
@@ -122,6 +152,54 @@ jobs:
             cmd/flashcards/dist/flashcards-darwin-${{ matrix.arch }}.tar.gz
             cmd/flashcards/dist/flashcards-darwin-${{ matrix.arch }}
 
+  attest-release:
+    name: Attest release artifacts
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || !inputs.dry_run)
+    runs-on: ubuntu-latest
+    needs: [build-linux, build-darwin]
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download platform build artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # ratchet:actions/download-artifact@v8
+        with:
+          pattern: flashcards-*
+          merge-multiple: true
+          path: dist
+
+      - name: Verify the release asset set
+        shell: bash
+        run: |
+          shopt -s nullglob
+          assets=(dist/*)
+          if [ "${#assets[@]}" -ne 8 ]; then
+            echo "Expected exactly eight release assets." >&2
+            exit 1
+          fi
+          for os in linux darwin; do
+            for arch in amd64 arm64; do
+              asset="dist/flashcards-$os-$arch"
+              if [[ ! -f "$asset" || ! -s "$asset" || ! -f "$asset.tar.gz" || ! -s "$asset.tar.gz" ]]; then
+                echo "Missing or empty release asset for $os/$arch." >&2
+                exit 1
+              fi
+            done
+          done
+
+      - name: Attest the published binaries and archives
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # ratchet:actions/attest@v4.2.2
+        with:
+          subject-path: dist/flashcards-*
+
+      - name: Upload the exact attested assets for publication
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # ratchet:actions/upload-artifact@v7
+        with:
+          name: attested-flashcards-release
+          path: dist/flashcards-*
+          if-no-files-found: error
+
   release:
     name: Create Release
     runs-on: ubuntu-latest
@@ -129,7 +207,7 @@ jobs:
       contents: write
     env:
       HONEYCOMB_ENABLED: ${{ secrets.HONEYCOMB_API_KEY != '' }}
-    needs: [build-linux, build-darwin]
+    needs: attest-release
     outputs:
       version: ${{ steps.version.outputs.tag }}
     steps:
@@ -148,17 +226,11 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Download all artifacts
+      - name: Download attested release assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # ratchet:actions/download-artifact@v8
         with:
-          path: artifacts
-
-      - name: Organize release files
-        run: |
-          mkdir -p dist
-          find artifacts -name "*.tar.gz" -exec cp {} dist/ \;
-          find artifacts -name "flashcards-*" -type f ! -name "*.tar.gz" -exec cp {} dist/ \;
-          ls -lh dist/
+          name: attested-flashcards-release
+          path: dist
 
       - name: Compute next version
         id: version
@@ -220,7 +292,7 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
           # Download the darwin-arm64 binary to calculate SHA256
-          curl -L -o flashcards-darwin-arm64 \
+          curl --fail --location --retry 3 -o flashcards-darwin-arm64 \
             "https://github.com/jae-labs/flashcards/releases/download/${VERSION}/flashcards-darwin-arm64"
 
           SHA256_ARM64=$(sha256sum flashcards-darwin-arm64 | awk '{print $1}')
@@ -228,7 +300,7 @@ jobs:
           echo "Darwin ARM64 SHA256: $SHA256_ARM64"
 
           # Download the darwin-amd64 binary to calculate SHA256
-          curl -L -o flashcards-darwin-amd64 \
+          curl --fail --location --retry 3 -o flashcards-darwin-amd64 \
             "https://github.com/jae-labs/flashcards/releases/download/${VERSION}/flashcards-darwin-amd64"
 
           SHA256_AMD64=$(sha256sum flashcards-darwin-amd64 | awk '{print $1}')
@@ -243,45 +315,77 @@ jobs:
           path: homebrew-formulae
 
       - name: Update formula
+        env:
+          RELEASE_TAG: ${{ steps.release_info.outputs.version }}
+          SHA256_ARM64: ${{ steps.release_info.outputs.sha256_arm64 }}
+          SHA256_AMD64: ${{ steps.release_info.outputs.sha256_amd64 }}
+        shell: bash
         run: |
-          VERSION="${{ steps.release_info.outputs.version }}"
-          SHA256_ARM64="${{ steps.release_info.outputs.sha256_arm64 }}"
-          SHA256_AMD64="${{ steps.release_info.outputs.sha256_amd64 }}"
+          set -euo pipefail
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9]+)*$ &&
+                  "$SHA256_ARM64" =~ ^[0-9a-f]{64}$ && "$SHA256_AMD64" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "Invalid release tag or SHA-256 digest; refusing to write the formula." >&2
+            exit 1
+          fi
 
           cat > homebrew-formulae/flashcards.rb << FORMULA
           class Flashcards < Formula
-            desc 'Flashcards - AI-powered flashcards CLI'
-            homepage 'https://github.com/jae-labs/flashcards'
-            version '${VERSION}'
-            license 'MIT'
+            desc "AI-powered CLI for studying with flashcards"
+            homepage "https://github.com/jae-labs/flashcards"
+            license "MIT"
 
             if OS.mac?
               if Hardware::CPU.arm?
-                url "https://github.com/jae-labs/flashcards/releases/download/${VERSION}/flashcards-darwin-arm64"
-                sha256 '${SHA256_ARM64}'
+                url "https://github.com/jae-labs/flashcards/releases/download/${RELEASE_TAG}/flashcards-darwin-arm64"
+                sha256 "${SHA256_ARM64}"
               elsif Hardware::CPU.intel?
-                url "https://github.com/jae-labs/flashcards/releases/download/${VERSION}/flashcards-darwin-amd64"
-                sha256 '${SHA256_AMD64}'
+                url "https://github.com/jae-labs/flashcards/releases/download/${RELEASE_TAG}/flashcards-darwin-amd64"
+                sha256 "${SHA256_AMD64}"
               end
             end
 
             def install
-              bin.install Dir['flashcards-*'].first => 'flashcards'
+              bin.install Dir["flashcards-*"].first => "flashcards"
             end
 
             test do
-              system "#{bin}/flashcards", '--version'
+              system "#{bin}/flashcards", "--version"
             end
           end
           FORMULA
 
           cat homebrew-formulae/flashcards.rb
 
-      - name: Commit and push changes
+      - name: Open Homebrew update pull request
+        env:
+          GH_TOKEN: ${{ secrets.FLASHCARDS_HOMEBREW_TAP_TOKEN }}
+          VERSION: ${{ steps.release_info.outputs.version }}
         run: |
+          set -euo pipefail
           cd homebrew-formulae
+          if git diff --quiet -- flashcards.rb; then
+            echo "Formula already matches this release."
+            exit 0
+          fi
+          branch="automation/flashcards-${VERSION}"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            cp flashcards.rb "$RUNNER_TEMP/flashcards-formula.rb"
+            git restore flashcards.rb
+            git fetch origin "refs/heads/$branch:refs/remotes/origin/$branch"
+            git switch -c "$branch" "origin/$branch"
+            cp "$RUNNER_TEMP/flashcards-formula.rb" flashcards.rb
+          else
+            git switch -c "$branch"
+          fi
           git add flashcards.rb
-          git commit -m "Update flashcards to ${{ steps.release_info.outputs.version }}" || exit 0
-          git push
+          if ! git diff --cached --quiet; then
+            git commit -m "Update flashcards to $VERSION"
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          if ! gh pr list --repo jae-labs/homebrew-formulae --head "$branch" --base main --state open --json number --jq '.[0].number' | grep -q .; then
+            gh pr create --repo jae-labs/homebrew-formulae --head "$branch" --base main \
+              --title "Update flashcards to $VERSION" \
+              --body "Updates the formula to Flashcards $VERSION. CI verifies both release asset checksums."
+          fi

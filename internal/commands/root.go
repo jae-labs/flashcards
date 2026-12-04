@@ -3,6 +3,7 @@ package commands
 import (
 	"fmt"
 	"os"
+	"runtime/debug"
 
 	"github.com/jae-labs/flashcards/internal/config"
 	"github.com/jae-labs/flashcards/internal/store"
@@ -15,8 +16,9 @@ var Store *store.Store
 var Model string
 
 var RootCmd = &cobra.Command{
-	Use:   "flashcards",
-	Short: "Ollama-powered spaced repetition flashcards CLI",
+	Use:     "flashcards",
+	Version: buildVersion(),
+	Short:   "Ollama-powered spaced repetition flashcards CLI",
 	Long: `Flashcards is a fast, minimal command-line tool for 
 turning your notes into interactive flashcards and reviewing them with spaced 
 repetition. Simply point Flashcards at your folder of markdown notes, and it uses 
@@ -49,6 +51,21 @@ a colorful terminal interface.`,
 			Store.Close()
 		}
 	},
+}
+
+// buildVersion makes locally built releases identifiable without consulting any service.
+func buildVersion() string {
+	if info, ok := debug.ReadBuildInfo(); ok {
+		if info.Main.Version != "" && info.Main.Version != "(devel)" {
+			return info.Main.Version
+		}
+		for _, setting := range info.Settings {
+			if setting.Key == "vcs.revision" && setting.Value != "" {
+				return "dev+" + setting.Value
+			}
+		}
+	}
+	return "dev"
 }
 
 func Execute() {
