@@ -39,6 +39,8 @@ jobs:
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # ratchet:actions/setup-go@v7.1.0
@@ -51,6 +53,25 @@ jobs:
 
       - name: Lint GitHub Actions workflows
         run: actionlint
+
+      - name: Lint changed Markdown
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          # The PR checkout is a merge commit; its first parent is the base.
+          git diff --name-only -z --no-renames --diff-filter=AMT HEAD^1 HEAD -- \
+            ':(icase,glob)**/*.md' ':(icase,glob)**/*.markdown' > "$RUNNER_TEMP/changed-markdown"
+          files=()
+          while IFS= read -r -d '' path; do
+            if [[ -f "$path" && ! -L "$path" ]]; then
+              files+=(":$path")
+            fi
+          done < "$RUNNER_TEMP/changed-markdown"
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo 'No changed Markdown files to lint.'
+            exit 0
+          fi
+          npx --yes --package markdownlint-cli2@0.18.1 -- markdownlint-cli2 --no-globs -- "${files[@]}"
 
       - name: golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # ratchet:golangci/golangci-lint-action@v9
@@ -168,3 +189,15 @@ jobs:
           format: "sarif"
           output: "trivy-results.sarif"
         continue-on-error: true
+
+  repository-checks:
+    name: Repository checks
+    if: ${{ always() }}
+    needs: [lint, test, build, security]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require all CI jobs to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null
