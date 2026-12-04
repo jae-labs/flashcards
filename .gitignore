@@ -46,7 +46,7 @@ Temporary Items
 *.test
 
 # Code coverage profiles and other test artifacts
-*.out
+/coverage.out
 coverage.*
 *.coverprofile
 profile.cov
@@ -58,8 +58,10 @@ profile.cov
 go.work
 go.work.sum
 
-# env file
+# Local environment files
 .env
+.env.*
+!.env.example
 
 # Editor/IDE
 # .idea/
