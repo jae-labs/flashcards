@@ -137,6 +137,7 @@ jobs:
         with:
           apikey: ${{ secrets.HONEYCOMB_API_KEY }}
           dataset: gha-builds
+          matrix-key: ${{ matrix.os }}-${{ matrix.arch }}
           status: ${{ job.status }}
         continue-on-error: true
 
