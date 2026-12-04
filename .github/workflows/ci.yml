@@ -29,14 +29,13 @@ jobs:
     env:
       HONEYCOMB_ENABLED: ${{ secrets.HONEYCOMB_API_KEY != '' }}
     steps:
-      - name: Honeycomb Buildevents
-        if: ${{ env.HONEYCOMB_ENABLED == 'true' }}
-        uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
-        with:
-          apikey: ${{ secrets.HONEYCOMB_API_KEY }}
-          dataset: gha-builds
-          status: ${{ job.status }}
+      - name: Record CI job start for Buildevents
+        id: honeycomb_job_started
         continue-on-error: true
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: printf 'epoch=%s\n' "$(date +%s)" >> "$GITHUB_OUTPUT"
+
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
@@ -80,20 +79,55 @@ jobs:
           version: v2.12.2
           args: --timeout=5m
 
+      - name: Set up Honeycomb Buildevents
+        id: honeycomb_buildevents
+        if: >-
+          ${{ !cancelled() && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
+          BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
+        uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
+        with:
+          apikey: ${{ env.HONEYCOMB_API_KEY }}
+          dataset: gha-builds
+          send-init-event: 'false'
+
+      - name: Publish Honeycomb job timing
+        if: ${{ !cancelled() && steps.honeycomb_buildevents.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
+          CI_JOB_START: ${{ steps.honeycomb_job_started.outputs.epoch }}
+          CI_JOB_RESULT: ${{ job.status }}
+        run: |
+          set -euo pipefail
+          case "$CI_JOB_RESULT" in success|failure) ;; *) exit 0 ;; esac
+          [[ "$CI_JOB_START" =~ ^[0-9]+$ ]] || exit 0
+          # The upstream action's trace is shared by all jobs in the workflow.
+          # Emit a distinct job root and keep its GitHub metadata in the event.
+          trace_id=$(printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "${CI_MATRIX:-}" | sha256sum 2>/dev/null | cut -c1-32) ||
+            trace_id=$(printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "${CI_MATRIX:-}" | shasum -a 256 | cut -c1-32)
+          printf '\njob.status=%s\nci.signal=job\n' "$CI_JOB_RESULT" >> "$BUILDEVENT_FILE"
+          buildevents build "$trace_id" "$CI_JOB_START" "$CI_JOB_RESULT"
+
   test:
     name: Test
     runs-on: ubuntu-latest
     env:
       HONEYCOMB_ENABLED: ${{ secrets.HONEYCOMB_API_KEY != '' }}
     steps:
-      - name: Honeycomb Buildevents
-        if: ${{ env.HONEYCOMB_ENABLED == 'true' }}
-        uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
-        with:
-          apikey: ${{ secrets.HONEYCOMB_API_KEY }}
-          dataset: gha-builds
-          status: ${{ job.status }}
+      - name: Record CI job start for Buildevents
+        id: honeycomb_job_started
         continue-on-error: true
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: printf 'epoch=%s\n' "$(date +%s)" >> "$GITHUB_OUTPUT"
+
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
@@ -117,6 +151,42 @@ jobs:
           fail_ci_if_error: false
         continue-on-error: true
 
+      - name: Set up Honeycomb Buildevents
+        id: honeycomb_buildevents
+        if: >-
+          ${{ !cancelled() && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
+          BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
+        uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
+        with:
+          apikey: ${{ env.HONEYCOMB_API_KEY }}
+          dataset: gha-builds
+          send-init-event: 'false'
+
+      - name: Publish Honeycomb job timing
+        if: ${{ !cancelled() && steps.honeycomb_buildevents.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
+          CI_JOB_START: ${{ steps.honeycomb_job_started.outputs.epoch }}
+          CI_JOB_RESULT: ${{ job.status }}
+        run: |
+          set -euo pipefail
+          case "$CI_JOB_RESULT" in success|failure) ;; *) exit 0 ;; esac
+          [[ "$CI_JOB_START" =~ ^[0-9]+$ ]] || exit 0
+          # The upstream action's trace is shared by all jobs in the workflow.
+          # Emit a distinct job root and keep its GitHub metadata in the event.
+          trace_id=$(printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "${CI_MATRIX:-}" | sha256sum 2>/dev/null | cut -c1-32) ||
+            trace_id=$(printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "${CI_MATRIX:-}" | shasum -a 256 | cut -c1-32)
+          printf '\njob.status=%s\nci.signal=job\n' "$CI_JOB_RESULT" >> "$BUILDEVENT_FILE"
+          buildevents build "$trace_id" "$CI_JOB_START" "$CI_JOB_RESULT"
+
   build:
     name: Build
     runs-on: ${{ matrix.os }}
@@ -131,14 +201,13 @@ jobs:
           - os: ubuntu-latest
             arch: arm64
     steps:
-      - name: Honeycomb Buildevents
-        if: ${{ env.HONEYCOMB_ENABLED == 'true' }}
-        uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
-        with:
-          apikey: ${{ secrets.HONEYCOMB_API_KEY }}
-          dataset: gha-builds
-          status: ${{ job.status }}
+      - name: Record CI job start for Buildevents
+        id: honeycomb_job_started
         continue-on-error: true
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: printf 'epoch=%s\n' "$(date +%s)" >> "$GITHUB_OUTPUT"
+
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
@@ -183,20 +252,57 @@ jobs:
           python3 scripts/smoke-release.py "cmd/flashcards/dist/flashcards-$target_os-$TARGET_ARCH.tar.gz" \
             --os "$target_os" --arch "$TARGET_ARCH" "${flags[@]}"
 
+      - name: Set up Honeycomb Buildevents
+        id: honeycomb_buildevents
+        if: >-
+          ${{ !cancelled() && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
+          BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
+        uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
+        with:
+          apikey: ${{ env.HONEYCOMB_API_KEY }}
+          dataset: gha-builds
+          send-init-event: 'false'
+          matrix-key: ${{ format('{0}-{1}', matrix.os, matrix.arch) }}
+
+      - name: Publish Honeycomb job timing
+        if: ${{ !cancelled() && steps.honeycomb_buildevents.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
+          CI_JOB_START: ${{ steps.honeycomb_job_started.outputs.epoch }}
+          CI_JOB_RESULT: ${{ job.status }}
+          CI_MATRIX: ${{ format('{0}-{1}', matrix.os, matrix.arch) }}
+        run: |
+          set -euo pipefail
+          case "$CI_JOB_RESULT" in success|failure) ;; *) exit 0 ;; esac
+          [[ "$CI_JOB_START" =~ ^[0-9]+$ ]] || exit 0
+          # The upstream action's trace is shared by all jobs in the workflow.
+          # Emit a distinct job root and keep its GitHub metadata in the event.
+          trace_id=$(printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "${CI_MATRIX:-}" | sha256sum 2>/dev/null | cut -c1-32) ||
+            trace_id=$(printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "${CI_MATRIX:-}" | shasum -a 256 | cut -c1-32)
+          printf '\njob.status=%s\nci.signal=job\n' "$CI_JOB_RESULT" >> "$BUILDEVENT_FILE"
+          buildevents build "$trace_id" "$CI_JOB_START" "$CI_JOB_RESULT"
+
   security:
     name: Security Scan
     runs-on: ubuntu-latest
     env:
       HONEYCOMB_ENABLED: ${{ secrets.HONEYCOMB_API_KEY != '' }}
     steps:
-      - name: Honeycomb Buildevents
-        if: ${{ env.HONEYCOMB_ENABLED == 'true' }}
-        uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
-        with:
-          apikey: ${{ secrets.HONEYCOMB_API_KEY }}
-          dataset: gha-builds
-          status: ${{ job.status }}
+      - name: Record CI job start for Buildevents
+        id: honeycomb_job_started
         continue-on-error: true
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: printf 'epoch=%s\n' "$(date +%s)" >> "$GITHUB_OUTPUT"
+
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
@@ -216,6 +322,42 @@ jobs:
           output: "trivy-results.sarif"
         continue-on-error: true
 
+      - name: Set up Honeycomb Buildevents
+        id: honeycomb_buildevents
+        if: >-
+          ${{ !cancelled() && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
+          BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
+        uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
+        with:
+          apikey: ${{ env.HONEYCOMB_API_KEY }}
+          dataset: gha-builds
+          send-init-event: 'false'
+
+      - name: Publish Honeycomb job timing
+        if: ${{ !cancelled() && steps.honeycomb_buildevents.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
+          CI_JOB_START: ${{ steps.honeycomb_job_started.outputs.epoch }}
+          CI_JOB_RESULT: ${{ job.status }}
+        run: |
+          set -euo pipefail
+          case "$CI_JOB_RESULT" in success|failure) ;; *) exit 0 ;; esac
+          [[ "$CI_JOB_START" =~ ^[0-9]+$ ]] || exit 0
+          # The upstream action's trace is shared by all jobs in the workflow.
+          # Emit a distinct job root and keep its GitHub metadata in the event.
+          trace_id=$(printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "${CI_MATRIX:-}" | sha256sum 2>/dev/null | cut -c1-32) ||
+            trace_id=$(printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "${CI_MATRIX:-}" | shasum -a 256 | cut -c1-32)
+          printf '\njob.status=%s\nci.signal=job\n' "$CI_JOB_RESULT" >> "$BUILDEVENT_FILE"
+          buildevents build "$trace_id" "$CI_JOB_START" "$CI_JOB_RESULT"
+
   repository-checks:
     name: Repository checks
     if: ${{ always() }}
@@ -223,7 +365,51 @@ jobs:
     runs-on: ubuntu-latest
     permissions: {}
     steps:
+      - name: Record CI job start for Buildevents
+        id: honeycomb_job_started
+        continue-on-error: true
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: printf 'epoch=%s\n' "$(date +%s)" >> "$GITHUB_OUTPUT"
+
+
       - name: Require all CI jobs to succeed
         env:
           RESULTS: ${{ toJSON(needs) }}
         run: echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null
+
+      - name: Set up Honeycomb Buildevents
+        id: honeycomb_buildevents
+        if: >-
+          ${{ !cancelled() && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
+          BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
+        uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
+        with:
+          apikey: ${{ env.HONEYCOMB_API_KEY }}
+          dataset: gha-builds
+          send-init-event: 'false'
+
+      - name: Publish Honeycomb job timing
+        if: ${{ !cancelled() && steps.honeycomb_buildevents.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
+          CI_JOB_START: ${{ steps.honeycomb_job_started.outputs.epoch }}
+          CI_JOB_RESULT: ${{ job.status }}
+        run: |
+          set -euo pipefail
+          case "$CI_JOB_RESULT" in success|failure) ;; *) exit 0 ;; esac
+          [[ "$CI_JOB_START" =~ ^[0-9]+$ ]] || exit 0
+          # The upstream action's trace is shared by all jobs in the workflow.
+          # Emit a distinct job root and keep its GitHub metadata in the event.
+          trace_id=$(printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "${CI_MATRIX:-}" | sha256sum 2>/dev/null | cut -c1-32) ||
+            trace_id=$(printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "${CI_MATRIX:-}" | shasum -a 256 | cut -c1-32)
+          printf '\njob.status=%s\nci.signal=job\n' "$CI_JOB_RESULT" >> "$BUILDEVENT_FILE"
+          buildevents build "$trace_id" "$CI_JOB_START" "$CI_JOB_RESULT"
