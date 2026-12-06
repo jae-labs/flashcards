@@ -1,0 +1,19 @@
+---
+name: Security advisory
+
+"on":
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-advisory-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    uses: jae-labs/.github/.github/workflows/security-advisory-reusable.yml@5b6a37ff650bd7b9ede716183af81756ba38ebef
