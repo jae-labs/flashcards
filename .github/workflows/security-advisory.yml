@@ -16,4 +16,4 @@ concurrency:
 
 jobs:
   security:
-    uses: jae-labs/.github/.github/workflows/security-advisory-reusable.yml@5b6a37ff650bd7b9ede716183af81756ba38ebef
+    uses: jae-labs/.github/.github/workflows/security-advisory-reusable.yml@226dd5886d955e7e74351369ec09401d051683a4
