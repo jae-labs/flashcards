@@ -364,7 +364,7 @@ jobs:
     uses: jae-labs/.github/.github/workflows/security-delta-reusable.yml@d449f31d3130e9be84418e1151ad0bbcd6bf7966
 
   repository-checks:
-    name: Repository checks
+    name: CI Gate
     if: ${{ always() }}
     needs: [lint, test, build, security, security-delta]
     runs-on: ubuntu-latest
@@ -422,3 +422,16 @@ jobs:
             trace_id=$(printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "${CI_MATRIX:-}" | shasum -a 256 | cut -c1-32)
           printf '\njob.status=%s\nci.signal=job\n' "$CI_JOB_RESULT" >> "$BUILDEVENT_FILE"
           buildevents build "$trace_id" "$CI_JOB_START" "$CI_JOB_RESULT"
+
+  repository-checks-compat:
+    name: Repository checks
+    if: ${{ always() }}
+    needs: [repository-checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require CI Gate to succeed
+        env:
+          GATE_RESULT: ${{ needs.repository-checks.result }}
+        run: test "$GATE_RESULT" = success
