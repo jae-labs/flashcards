@@ -423,15 +423,3 @@ jobs:
           printf '\njob.status=%s\nci.signal=job\n' "$CI_JOB_RESULT" >> "$BUILDEVENT_FILE"
           buildevents build "$trace_id" "$CI_JOB_START" "$CI_JOB_RESULT"
 
-  repository-checks-compat:
-    name: Repository checks
-    if: ${{ always() }}
-    needs: [repository-checks]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - name: Require CI Gate to succeed
-        env:
-          GATE_RESULT: ${{ needs.repository-checks.result }}
-        run: test "$GATE_RESULT" = success
