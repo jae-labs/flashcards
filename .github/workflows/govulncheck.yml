@@ -1,12 +1,7 @@
 name: Go dependency vulnerability review
 
 on:
-  pull_request:
-    paths:
-      - "**/*.go"
-      - "go.mod"
-      - "go.sum"
-      - ".github/workflows/govulncheck.yml"
+  workflow_call:
   schedule:
     - cron: "31 7 * * 1"
   workflow_dispatch:
