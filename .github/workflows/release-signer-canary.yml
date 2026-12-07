@@ -1,0 +1,15 @@
+name: Flashcards release signer canary
+on:
+  push:
+    branches: [ci/flashcards-signer-canary]
+    paths: [.github/workflows/release-signer-canary.yml]
+
+permissions: {}
+
+jobs:
+  verify-signer:
+    uses: jae-labs/.github/.github/workflows/flashcards-release-attest.yml@4f90868041eed11b8f5b2c77a13daffc5d93bc12
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
