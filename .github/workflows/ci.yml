@@ -196,12 +196,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        arch: [amd64, arm64]
-        exclude:
-          # GitHub-hosted runners don't support cross-compilation for some combos
+        include:
           - os: ubuntu-latest
-            arch: arm64
+            target: linux
+            arches: amd64
+          - os: macos-latest
+            target: darwin
+            arches: amd64 arm64
     steps:
       - name: Record CI job start for Buildevents
         id: honeycomb_job_started
@@ -223,38 +224,40 @@ jobs:
           cache-dependency-path: go.sum
 
       - name: Build and package
+        shell: bash
         env:
-          TARGET_ARCH: ${{ matrix.arch }}
+          TARGET_OS: ${{ matrix.target }}
+          TARGET_ARCHES: ${{ matrix.arches }}
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            target_os=linux
+          if [ "$TARGET_OS" = "linux" ]; then
             export CC=gcc
-          else
-            target_os=darwin
           fi
-          asset="flashcards-$target_os-$TARGET_ARCH"
+          read -r -a arches <<< "$TARGET_ARCHES"
           cd cmd/flashcards
           mkdir -p dist
-          CGO_ENABLED=1 GOOS="$target_os" GOARCH="$TARGET_ARCH" \
-            go build -v -ldflags="-s -w" -o "dist/$asset"
-          tar -czf "dist/$asset.tar.gz" -C dist "$asset"
+          for arch in "${arches[@]}"; do
+            asset="flashcards-$TARGET_OS-$arch"
+            CGO_ENABLED=1 GOOS="$TARGET_OS" GOARCH="$arch" \
+              go build -v -ldflags="-s -w" -o "dist/$asset"
+            tar -czf "dist/$asset.tar.gz" -C dist "$asset"
+          done
 
-      - name: Smoke installed archive
+      - name: Smoke installed archives
+        shell: bash
         env:
-          TARGET_ARCH: ${{ matrix.arch }}
+          TARGET_OS: ${{ matrix.target }}
+          TARGET_ARCHES: ${{ matrix.arches }}
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            target_os=linux
-          else
-            target_os=darwin
-          fi
-          flags=()
-          # macos-latest is ARM64; the AMD64 build is cross-checked without execution.
-          if [ "$target_os/$TARGET_ARCH" = "darwin/amd64" ]; then
-            flags+=(--allow-cross)
-          fi
-          python3 scripts/smoke-release.py "cmd/flashcards/dist/flashcards-$target_os-$TARGET_ARCH.tar.gz" \
-            --os "$target_os" --arch "$TARGET_ARCH" "${flags[@]}"
+          read -r -a arches <<< "$TARGET_ARCHES"
+          for arch in "${arches[@]}"; do
+            flags=()
+            # macos-latest is ARM64; verify the Intel archive without execution.
+            if [ "$TARGET_OS/$arch" = "darwin/amd64" ]; then
+              flags+=(--allow-cross)
+            fi
+            python3 scripts/smoke-release.py "cmd/flashcards/dist/flashcards-$TARGET_OS-$arch.tar.gz" \
+              --os "$TARGET_OS" --arch "$arch" "${flags[@]}"
+          done
 
       - name: Set up Honeycomb Buildevents
         id: honeycomb_buildevents
@@ -270,7 +273,7 @@ jobs:
           apikey: ${{ env.HONEYCOMB_API_KEY }}
           dataset: gha-builds
           send-init-event: 'false'
-          matrix-key: ${{ format('{0}-{1}', matrix.os, matrix.arch) }}
+          matrix-key: ${{ format('{0}-{1}', matrix.os, matrix.target) }}
 
       - name: Publish Honeycomb job timing
         if: ${{ !cancelled() && steps.honeycomb_buildevents.outcome == 'success' }}
@@ -282,7 +285,7 @@ jobs:
           BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
           CI_JOB_START: ${{ steps.honeycomb_job_started.outputs.epoch }}
           CI_JOB_RESULT: ${{ job.status }}
-          CI_MATRIX: ${{ format('{0}-{1}', matrix.os, matrix.arch) }}
+          CI_MATRIX: ${{ format('{0}-{1}', matrix.os, matrix.target) }}
         run: |
           set -euo pipefail
           case "$CI_JOB_RESULT" in success|failure) ;; *) exit 0 ;; esac
