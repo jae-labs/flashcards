@@ -14,8 +14,6 @@ on:
       - ".github/workflows/release.yml"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, edited]
-  merge_group:
-    types: [checks_requested]
   workflow_dispatch:
 
 concurrency:
@@ -57,10 +55,10 @@ jobs:
         run: actionlint
 
       - name: Lint changed Markdown
-        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        if: github.event_name == 'pull_request'
         shell: bash
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           git diff --name-only -z --no-renames --diff-filter=AMT "$BASE_SHA" HEAD -- \
             ':(icase,glob)**/*.md' ':(icase,glob)**/*.markdown' > "$RUNNER_TEMP/changed-markdown"
@@ -85,11 +83,11 @@ jobs:
       - name: Set up Honeycomb Buildevents
         id: honeycomb_buildevents
         if: >-
-          ${{ !cancelled() && github.event_name != 'merge_group' && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
+          ${{ !cancelled() && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
         continue-on-error: true
         timeout-minutes: 1
         env:
-          HONEYCOMB_API_KEY: ${{ github.event_name != 'merge_group' && secrets.HONEYCOMB_API_KEY || '' }}
+          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
           BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
         uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
         with:
@@ -148,21 +146,20 @@ jobs:
         run: go test -v -race -coverprofile=coverage.txt ./...
 
       - name: Upload coverage to Codecov
-        if: github.event_name != 'merge_group'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # ratchet:codecov/codecov-action@v7.1.1
         with:
-          token: ${{ github.event_name != 'merge_group' && secrets.CODECOV_TOKEN || '' }}
+          token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
         continue-on-error: true
 
       - name: Set up Honeycomb Buildevents
         id: honeycomb_buildevents
         if: >-
-          ${{ !cancelled() && github.event_name != 'merge_group' && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
+          ${{ !cancelled() && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
         continue-on-error: true
         timeout-minutes: 1
         env:
-          HONEYCOMB_API_KEY: ${{ github.event_name != 'merge_group' && secrets.HONEYCOMB_API_KEY || '' }}
+          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
           BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
         uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
         with:
@@ -259,11 +256,11 @@ jobs:
       - name: Set up Honeycomb Buildevents
         id: honeycomb_buildevents
         if: >-
-          ${{ !cancelled() && github.event_name != 'merge_group' && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
+          ${{ !cancelled() && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
         continue-on-error: true
         timeout-minutes: 1
         env:
-          HONEYCOMB_API_KEY: ${{ github.event_name != 'merge_group' && secrets.HONEYCOMB_API_KEY || '' }}
+          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
           BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
         uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
         with:
@@ -337,11 +334,11 @@ jobs:
       - name: Set up Honeycomb Buildevents
         id: honeycomb_buildevents
         if: >-
-          ${{ !cancelled() && github.event_name != 'merge_group' && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
+          ${{ !cancelled() && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
         continue-on-error: true
         timeout-minutes: 1
         env:
-          HONEYCOMB_API_KEY: ${{ github.event_name != 'merge_group' && secrets.HONEYCOMB_API_KEY || '' }}
+          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
           BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
         uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
         with:
@@ -371,19 +368,19 @@ jobs:
           buildevents build "$trace_id" "$CI_JOB_START" "$CI_JOB_RESULT"
 
   security-delta:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    if: github.event_name == 'pull_request'
     uses: jae-labs/.github/.github/workflows/security-delta-reusable.yml@d449f31d3130e9be84418e1151ad0bbcd6bf7966
 
   pr-security-advisory:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    if: github.event_name == 'pull_request'
     uses: jae-labs/.github/.github/workflows/security-advisory-reusable.yml@226dd5886d955e7e74351369ec09401d051683a4
 
   pr-license-report:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    if: github.event_name == 'pull_request'
     uses: jae-labs/.github/.github/workflows/license-report-reusable.yml@3de011aa6d2feb5e6067f70cd0dfd0659ea82783
 
   workflow-audit:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    if: github.event_name == 'pull_request'
     uses: ./.github/workflows/workflow-audit.yml
 
   codeql-result:
@@ -401,7 +398,7 @@ jobs:
 
   codeql-delta:
     name: CodeQL baseline comparison (${{ matrix.language }})
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -416,7 +413,7 @@ jobs:
           language: ${{ matrix.language }}
 
   changed-paths:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -430,7 +427,7 @@ jobs:
       - id: paths
         shell: bash
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
           # Exit 1 means a real diff; any other nonzero status is an error.
@@ -482,21 +479,21 @@ jobs:
           jq -e --arg event "$GITHUB_EVENT_NAME" '
             .["lint"].result == "success" and .["test"].result == "success" and .["build"].result == "success" and .["security"].result == "success" and
             .["codeql-result"].result == (if $event == "pull_request" then "success" else "skipped" end) and
-            .["dependency-review"].result == (if ($event == "pull_request" or $event == "merge_group") and .["changed-paths"].outputs.deps == "true" then "success" else "skipped" end) and
-            .["govulncheck"].result == (if ($event == "pull_request" or $event == "merge_group") and .["changed-paths"].outputs.go == "true" then "success" else "skipped" end) and
-            (((($event == "pull_request" or $event == "merge_group") | not) or (.["changed-paths"].outputs.deps | IN("true","false"))) and ((($event == "pull_request" or $event == "merge_group") | not) or (.["changed-paths"].outputs.go | IN("true","false")))) and
+            .["dependency-review"].result == (if ($event == "pull_request") and .["changed-paths"].outputs.deps == "true" then "success" else "skipped" end) and
+            .["govulncheck"].result == (if ($event == "pull_request") and .["changed-paths"].outputs.go == "true" then "success" else "skipped" end) and
+            (((($event == "pull_request") | not) or (.["changed-paths"].outputs.deps | IN("true","false"))) and ((($event == "pull_request") | not) or (.["changed-paths"].outputs.go | IN("true","false")))) and
             (del(.["lint"], .["test"], .["build"], .["security"], .["codeql-result"], .["dependency-review"], .["govulncheck"]) | all(.[]; .result ==
-              (if ($event == "pull_request" or $event == "merge_group") then "success" else "skipped" end)))
+              (if ($event == "pull_request") then "success" else "skipped" end)))
           ' <<< "$RESULTS" > /dev/null
 
       - name: Set up Honeycomb Buildevents
         id: honeycomb_buildevents
         if: >-
-          ${{ !cancelled() && github.event_name != 'merge_group' && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
+          ${{ !cancelled() && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
         continue-on-error: true
         timeout-minutes: 1
         env:
-          HONEYCOMB_API_KEY: ${{ github.event_name != 'merge_group' && secrets.HONEYCOMB_API_KEY || '' }}
+          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
           BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
         uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
         with:
