@@ -42,6 +42,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      - name: Validate CI workflow contract
+        uses: jae-labs/.github/.github/actions/ci-contract@55d82a01c65e92684ae20996fd7ae35875125e34
+
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # ratchet:actions/setup-go@v7.1.0
         with:
@@ -381,7 +384,7 @@ jobs:
 
   workflow-audit:
     if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/workflow-audit.yml
+    uses: jae-labs/.github/.github/workflows/workflow-audit.yml@55d82a01c65e92684ae20996fd7ae35875125e34
 
   codeql-result:
     name: Verify CodeQL result
@@ -457,7 +460,7 @@ jobs:
     if: needs.changed-paths.outputs.go == 'true'
     uses: ./.github/workflows/govulncheck.yml
 
-  repository-checks:
+  ci-gate:
     name: CI Gate
     if: ${{ always() }}
     needs: [lint, test, build, security, security-delta, pr-security-advisory, pr-license-report, workflow-audit, codeql-result, codeql-delta, changed-paths, dependency-review, govulncheck]
@@ -472,19 +475,51 @@ jobs:
         run: printf 'epoch=%s\n' "$(date +%s)" >> "$GITHUB_OUTPUT"
 
 
-      - name: Require all CI jobs to succeed
+      - name: Validate changed-path results
+        if: github.event_name == 'pull_request'
+        shell: bash
         env:
-          RESULTS: ${{ toJSON(needs) }}
+          DEPS_CHANGED: ${{ needs.changed-paths.outputs.deps }}
+          GO_CHANGED: ${{ needs.changed-paths.outputs.go }}
         run: |
-          jq -e --arg event "$GITHUB_EVENT_NAME" '
-            .["lint"].result == "success" and .["test"].result == "success" and .["build"].result == "success" and .["security"].result == "success" and
-            .["codeql-result"].result == (if $event == "pull_request" then "success" else "skipped" end) and
-            .["dependency-review"].result == (if ($event == "pull_request") and .["changed-paths"].outputs.deps == "true" then "success" else "skipped" end) and
-            .["govulncheck"].result == (if ($event == "pull_request") and .["changed-paths"].outputs.go == "true" then "success" else "skipped" end) and
-            (((($event == "pull_request") | not) or (.["changed-paths"].outputs.deps | IN("true","false"))) and ((($event == "pull_request") | not) or (.["changed-paths"].outputs.go | IN("true","false")))) and
-            (del(.["lint"], .["test"], .["build"], .["security"], .["codeql-result"], .["dependency-review"], .["govulncheck"]) | all(.[]; .result ==
-              (if ($event == "pull_request") then "success" else "skipped" end)))
-          ' <<< "$RESULTS" > /dev/null
+          [[ $DEPS_CHANGED == 'true' || $DEPS_CHANGED == 'false' ]] || { echo '::error::Missing or invalid deps changed-path result'; exit 1; }
+          [[ $GO_CHANGED == 'true' || $GO_CHANGED == 'false' ]] || { echo '::error::Missing or invalid go changed-path result'; exit 1; }
+
+      - name: Require all CI jobs to succeed
+        uses: jae-labs/.github/.github/actions/ci-gate-results@55d82a01c65e92684ae20996fd7ae35875125e34
+        with:
+          expected: >-
+            {
+              "lint": "success",
+              "test": "success",
+              "build": "success",
+              "security": "success",
+              "security-delta": "${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}",
+              "pr-security-advisory": "${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}",
+              "pr-license-report": "${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}",
+              "workflow-audit": "${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}",
+              "codeql-result": "${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}",
+              "codeql-delta": "${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}",
+              "changed-paths": "${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}",
+              "dependency-review": "${{ github.event_name == 'pull_request' && needs.changed-paths.outputs.deps == 'true' && 'success' || 'skipped' }}",
+              "govulncheck": "${{ github.event_name == 'pull_request' && needs.changed-paths.outputs.go == 'true' && 'success' || 'skipped' }}"
+            }
+          actual: >-
+            {
+              "lint": "${{ needs.lint.result }}",
+              "test": "${{ needs.test.result }}",
+              "build": "${{ needs.build.result }}",
+              "security": "${{ needs.security.result }}",
+              "security-delta": "${{ needs.security-delta.result }}",
+              "pr-security-advisory": "${{ needs.pr-security-advisory.result }}",
+              "pr-license-report": "${{ needs.pr-license-report.result }}",
+              "workflow-audit": "${{ needs.workflow-audit.result }}",
+              "codeql-result": "${{ needs.codeql-result.result }}",
+              "codeql-delta": "${{ needs.codeql-delta.result }}",
+              "changed-paths": "${{ needs.changed-paths.result }}",
+              "dependency-review": "${{ needs.dependency-review.result }}",
+              "govulncheck": "${{ needs.govulncheck.result }}"
+            }
 
       - name: Set up Honeycomb Buildevents
         id: honeycomb_buildevents
