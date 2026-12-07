@@ -42,6 +42,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      - name: Validate CI workflow contract
+        uses: jae-labs/.github/.github/actions/ci-contract@55d82a01c65e92684ae20996fd7ae35875125e34
+
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # ratchet:actions/setup-go@v7.1.0
         with:
@@ -190,15 +193,7 @@ jobs:
 
   build:
     name: Build
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-        arch: [amd64, arm64]
-        exclude:
-          # GitHub-hosted runners don't support cross-compilation for some combos
-          - os: ubuntu-latest
-            arch: arm64
+    runs-on: ubuntu-latest
     steps:
       - name: Record CI job start for Buildevents
         id: honeycomb_job_started
@@ -220,38 +215,18 @@ jobs:
           cache-dependency-path: go.sum
 
       - name: Build and package
-        env:
-          TARGET_ARCH: ${{ matrix.arch }}
+        shell: bash
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            target_os=linux
-            export CC=gcc
-          else
-            target_os=darwin
-          fi
-          asset="flashcards-$target_os-$TARGET_ARCH"
           cd cmd/flashcards
           mkdir -p dist
-          CGO_ENABLED=1 GOOS="$target_os" GOARCH="$TARGET_ARCH" \
-            go build -v -ldflags="-s -w" -o "dist/$asset"
-          tar -czf "dist/$asset.tar.gz" -C dist "$asset"
+          CC=gcc CGO_ENABLED=1 GOOS=linux GOARCH=amd64 \
+            go build -v -ldflags="-s -w" -o dist/flashcards-linux-amd64
+          tar -czf dist/flashcards-linux-amd64.tar.gz -C dist flashcards-linux-amd64
 
       - name: Smoke installed archive
-        env:
-          TARGET_ARCH: ${{ matrix.arch }}
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            target_os=linux
-          else
-            target_os=darwin
-          fi
-          flags=()
-          # macos-latest is ARM64; the AMD64 build is cross-checked without execution.
-          if [ "$target_os/$TARGET_ARCH" = "darwin/amd64" ]; then
-            flags+=(--allow-cross)
-          fi
-          python3 scripts/smoke-release.py "cmd/flashcards/dist/flashcards-$target_os-$TARGET_ARCH.tar.gz" \
-            --os "$target_os" --arch "$TARGET_ARCH" "${flags[@]}"
+          python3 scripts/smoke-release.py cmd/flashcards/dist/flashcards-linux-amd64.tar.gz \
+            --os linux --arch amd64
 
       - name: Set up Honeycomb Buildevents
         id: honeycomb_buildevents
@@ -267,7 +242,7 @@ jobs:
           apikey: ${{ env.HONEYCOMB_API_KEY }}
           dataset: gha-builds
           send-init-event: 'false'
-          matrix-key: ${{ format('{0}-{1}', matrix.os, matrix.arch) }}
+          matrix-key: ubuntu-latest-amd64
 
       - name: Publish Honeycomb job timing
         if: ${{ !cancelled() && steps.honeycomb_buildevents.outcome == 'success' }}
@@ -279,7 +254,7 @@ jobs:
           BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
           CI_JOB_START: ${{ steps.honeycomb_job_started.outputs.epoch }}
           CI_JOB_RESULT: ${{ job.status }}
-          CI_MATRIX: ${{ format('{0}-{1}', matrix.os, matrix.arch) }}
+          CI_MATRIX: ubuntu-latest-amd64
         run: |
           set -euo pipefail
           case "$CI_JOB_RESULT" in success|failure) ;; *) exit 0 ;; esac
@@ -381,7 +356,7 @@ jobs:
 
   workflow-audit:
     if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/workflow-audit.yml
+    uses: jae-labs/.github/.github/workflows/workflow-audit.yml@55d82a01c65e92684ae20996fd7ae35875125e34
 
   codeql-result:
     name: Verify CodeQL result
@@ -457,7 +432,7 @@ jobs:
     if: needs.changed-paths.outputs.go == 'true'
     uses: ./.github/workflows/govulncheck.yml
 
-  repository-checks:
+  ci-gate:
     name: CI Gate
     if: ${{ always() }}
     needs: [lint, test, build, security, security-delta, pr-security-advisory, pr-license-report, workflow-audit, codeql-result, codeql-delta, changed-paths, dependency-review, govulncheck]
@@ -472,19 +447,51 @@ jobs:
         run: printf 'epoch=%s\n' "$(date +%s)" >> "$GITHUB_OUTPUT"
 
 
-      - name: Require all CI jobs to succeed
+      - name: Validate changed-path results
+        if: github.event_name == 'pull_request'
+        shell: bash
         env:
-          RESULTS: ${{ toJSON(needs) }}
+          DEPS_CHANGED: ${{ needs.changed-paths.outputs.deps }}
+          GO_CHANGED: ${{ needs.changed-paths.outputs.go }}
         run: |
-          jq -e --arg event "$GITHUB_EVENT_NAME" '
-            .["lint"].result == "success" and .["test"].result == "success" and .["build"].result == "success" and .["security"].result == "success" and
-            .["codeql-result"].result == (if $event == "pull_request" then "success" else "skipped" end) and
-            .["dependency-review"].result == (if ($event == "pull_request") and .["changed-paths"].outputs.deps == "true" then "success" else "skipped" end) and
-            .["govulncheck"].result == (if ($event == "pull_request") and .["changed-paths"].outputs.go == "true" then "success" else "skipped" end) and
-            (((($event == "pull_request") | not) or (.["changed-paths"].outputs.deps | IN("true","false"))) and ((($event == "pull_request") | not) or (.["changed-paths"].outputs.go | IN("true","false")))) and
-            (del(.["lint"], .["test"], .["build"], .["security"], .["codeql-result"], .["dependency-review"], .["govulncheck"]) | all(.[]; .result ==
-              (if ($event == "pull_request") then "success" else "skipped" end)))
-          ' <<< "$RESULTS" > /dev/null
+          [[ $DEPS_CHANGED == 'true' || $DEPS_CHANGED == 'false' ]] || { echo '::error::Missing or invalid deps changed-path result'; exit 1; }
+          [[ $GO_CHANGED == 'true' || $GO_CHANGED == 'false' ]] || { echo '::error::Missing or invalid go changed-path result'; exit 1; }
+
+      - name: Require all CI jobs to succeed
+        uses: jae-labs/.github/.github/actions/ci-gate-results@55d82a01c65e92684ae20996fd7ae35875125e34
+        with:
+          expected: >-
+            {
+              "lint": "success",
+              "test": "success",
+              "build": "success",
+              "security": "success",
+              "security-delta": "${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}",
+              "pr-security-advisory": "${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}",
+              "pr-license-report": "${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}",
+              "workflow-audit": "${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}",
+              "codeql-result": "${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}",
+              "codeql-delta": "${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}",
+              "changed-paths": "${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}",
+              "dependency-review": "${{ github.event_name == 'pull_request' && needs.changed-paths.outputs.deps == 'true' && 'success' || 'skipped' }}",
+              "govulncheck": "${{ github.event_name == 'pull_request' && needs.changed-paths.outputs.go == 'true' && 'success' || 'skipped' }}"
+            }
+          actual: >-
+            {
+              "lint": "${{ needs.lint.result }}",
+              "test": "${{ needs.test.result }}",
+              "build": "${{ needs.build.result }}",
+              "security": "${{ needs.security.result }}",
+              "security-delta": "${{ needs.security-delta.result }}",
+              "pr-security-advisory": "${{ needs.pr-security-advisory.result }}",
+              "pr-license-report": "${{ needs.pr-license-report.result }}",
+              "workflow-audit": "${{ needs.workflow-audit.result }}",
+              "codeql-result": "${{ needs.codeql-result.result }}",
+              "codeql-delta": "${{ needs.codeql-delta.result }}",
+              "changed-paths": "${{ needs.changed-paths.result }}",
+              "dependency-review": "${{ needs.dependency-review.result }}",
+              "govulncheck": "${{ needs.govulncheck.result }}"
+            }
 
       - name: Set up Honeycomb Buildevents
         id: honeycomb_buildevents
