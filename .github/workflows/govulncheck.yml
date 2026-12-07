@@ -1,7 +1,6 @@
 name: Go dependency vulnerability review
 
 on:
-  workflow_call:
   schedule:
     - cron: "31 7 * * 1"
   workflow_dispatch:
@@ -9,39 +8,7 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: govulncheck-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   scan:
-    name: Govulncheck (advisory)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      GOTOOLCHAIN: local
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # ratchet:actions/setup-go@v7.1.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-
-      - name: Install pinned govulncheck
-        run: GOBIN="$RUNNER_TEMP" go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
-
-      - name: Check Go dependencies
-        run: |
-          status=0
-          "$RUNNER_TEMP/govulncheck" ./... || status=$?
-          case "$status" in
-            0) ;;
-            # govulncheck v1.10.0 uses status 3 for vulnerability findings.
-            3) echo "::warning::Govulncheck reported findings; review the scan output." ;;
-            *) exit "$status" ;;
-          esac
+    uses: jae-labs/.github/.github/workflows/flashcards-govulncheck.yml@7f25ce1d354202145904e981283935deb0e90b9e
