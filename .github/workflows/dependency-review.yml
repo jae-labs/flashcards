@@ -2,47 +2,27 @@
 name: Dependency Review
 
 "on":
-  pull_request:
-    branches: [main]
-    paths:
-      - 'go.mod'
-      - 'go.sum'
-      - '.github/workflows/dependency-review.yml'
-
+  workflow_call:
 permissions:
   contents: read
   pull-requests: read
 
 concurrency:
-  group: dependency-review-${{ github.event.pull_request.number }}
+  group: dependency-review-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   review:
-    name: Review dependency changes (report only)
+    name: Review dependency changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Review new high and critical advisories
-        id: review
-        # The action's warn-only option ignores its severity threshold.
-        continue-on-error: true
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
+          base-ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          head-ref: ${{ github.sha }}
           fail-on-severity: high
           fail-on-scopes: runtime, development, unknown
           license-check: true
           comment-summary-in-pr: never
-
-      - name: Distinguish reported advisories from review errors
-        if: steps.review.outcome == 'failure'
-        env:
-          VULNERABLE_CHANGES: ${{ steps.review.outputs.vulnerable-changes }}
-        run: |
-          if jq -e 'type == "array" and any(.[]; any(.vulnerabilities[]?; .severity == "high" or .severity == "critical"))' \
-              <<< "$VULNERABLE_CHANGES" > /dev/null; then
-            echo "::warning title=Dependency Review (report only)::New high or critical advisory detected; see the job summary."
-          else
-            echo "::error title=Dependency Review unavailable::The scan did not complete. Check the preceding action output for dependency graph, access, or API errors."
-            exit 1
-          fi

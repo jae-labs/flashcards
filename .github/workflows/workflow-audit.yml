@@ -2,14 +2,7 @@
 name: Workflow security advisory
 
 "on":
-  pull_request:
-    paths:
-      - ".github/workflows/**/*.yml"
-      - ".github/workflows/**/*.yaml"
-      - ".github/workflow-examples/**/*.yml"
-      - ".github/workflow-examples/**/*.yaml"
-      - ".github/actions/**/action.yml"
-      - ".github/actions/**/action.yaml"
+  workflow_call:
 
 permissions:
   contents: read
