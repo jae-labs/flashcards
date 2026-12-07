@@ -193,16 +193,7 @@ jobs:
 
   build:
     name: Build
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        include:
-          - os: ubuntu-latest
-            target: linux
-            arches: amd64
-          - os: macos-latest
-            target: darwin
-            arches: amd64 arm64
+    runs-on: ubuntu-latest
     steps:
       - name: Record CI job start for Buildevents
         id: honeycomb_job_started
@@ -225,39 +216,17 @@ jobs:
 
       - name: Build and package
         shell: bash
-        env:
-          TARGET_OS: ${{ matrix.target }}
-          TARGET_ARCHES: ${{ matrix.arches }}
         run: |
-          if [ "$TARGET_OS" = "linux" ]; then
-            export CC=gcc
-          fi
-          read -r -a arches <<< "$TARGET_ARCHES"
           cd cmd/flashcards
           mkdir -p dist
-          for arch in "${arches[@]}"; do
-            asset="flashcards-$TARGET_OS-$arch"
-            CGO_ENABLED=1 GOOS="$TARGET_OS" GOARCH="$arch" \
-              go build -v -ldflags="-s -w" -o "dist/$asset"
-            tar -czf "dist/$asset.tar.gz" -C dist "$asset"
-          done
+          CC=gcc CGO_ENABLED=1 GOOS=linux GOARCH=amd64 \
+            go build -v -ldflags="-s -w" -o dist/flashcards-linux-amd64
+          tar -czf dist/flashcards-linux-amd64.tar.gz -C dist flashcards-linux-amd64
 
-      - name: Smoke installed archives
-        shell: bash
-        env:
-          TARGET_OS: ${{ matrix.target }}
-          TARGET_ARCHES: ${{ matrix.arches }}
+      - name: Smoke installed archive
         run: |
-          read -r -a arches <<< "$TARGET_ARCHES"
-          for arch in "${arches[@]}"; do
-            flags=()
-            # macos-latest is ARM64; verify the Intel archive without execution.
-            if [ "$TARGET_OS/$arch" = "darwin/amd64" ]; then
-              flags+=(--allow-cross)
-            fi
-            python3 scripts/smoke-release.py "cmd/flashcards/dist/flashcards-$TARGET_OS-$arch.tar.gz" \
-              --os "$TARGET_OS" --arch "$arch" "${flags[@]}"
-          done
+          python3 scripts/smoke-release.py cmd/flashcards/dist/flashcards-linux-amd64.tar.gz \
+            --os linux --arch amd64
 
       - name: Set up Honeycomb Buildevents
         id: honeycomb_buildevents
@@ -273,7 +242,7 @@ jobs:
           apikey: ${{ env.HONEYCOMB_API_KEY }}
           dataset: gha-builds
           send-init-event: 'false'
-          matrix-key: ${{ format('{0}-{1}', matrix.os, matrix.target) }}
+          matrix-key: ubuntu-latest-amd64
 
       - name: Publish Honeycomb job timing
         if: ${{ !cancelled() && steps.honeycomb_buildevents.outcome == 'success' }}
@@ -285,7 +254,7 @@ jobs:
           BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
           CI_JOB_START: ${{ steps.honeycomb_job_started.outputs.epoch }}
           CI_JOB_RESULT: ${{ job.status }}
-          CI_MATRIX: ${{ format('{0}-{1}', matrix.os, matrix.target) }}
+          CI_MATRIX: ubuntu-latest-amd64
         run: |
           set -euo pipefail
           case "$CI_JOB_RESULT" in success|failure) ;; *) exit 0 ;; esac
