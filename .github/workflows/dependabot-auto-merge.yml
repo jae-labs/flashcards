@@ -15,4 +15,4 @@ jobs:
     if: >-
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.actor == 'dependabot[bot]'
-    uses: jae-labs/.github/.github/workflows/dependabot-auto-merge-reusable.yml@861657f58c468a7cf9f7957e977351693344e897
+    uses: jae-labs/.github/.github/workflows/dependabot-auto-merge-reusable.yml@main

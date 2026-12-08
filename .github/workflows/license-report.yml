@@ -15,4 +15,4 @@ concurrency:
 
 jobs:
   license-report:
-    uses: jae-labs/.github/.github/workflows/license-report-reusable.yml@3de011aa6d2feb5e6067f70cd0dfd0659ea82783
+    uses: jae-labs/.github/.github/workflows/license-report-reusable.yml@main
