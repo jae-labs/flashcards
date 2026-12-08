@@ -93,3 +93,6 @@ deps: mod-download ## Install dependencies
 	@echo "Installing development dependencies..."
 	@$(GO) install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
 	@echo "Dependencies installed"
+
+ci: test build ## Run CI checks
+	@$(GO) vet ./...

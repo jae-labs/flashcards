@@ -1,7 +1,6 @@
----
 name: Dependabot auto-merge
 
-"on":
+on:
   pull_request_target:
     types: [opened, reopened, synchronize, ready_for_review]
     branches: [main]
@@ -15,6 +14,4 @@ jobs:
     if: >-
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.actor == 'dependabot[bot]'
-    uses: jae-labs/.github/.github/workflows/dependabot-auto-merge-reusable.yml@main
-    secrets:
-      HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
+    uses: jae-labs/.github/.github/workflows/reusable-ops-dependabot-automerge.yml@main

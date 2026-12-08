@@ -11,6 +11,4 @@ permissions:
 
 jobs:
   scan:
-    uses: jae-labs/.github/.github/workflows/flashcards-govulncheck.yml@main
-    secrets:
-      HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
+    uses: jae-labs/.github/.github/workflows/reusable-ops-go-vulncheck.yml@main
