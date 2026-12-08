@@ -1,0 +1,18 @@
+---
+name: Dependabot auto-merge
+
+"on":
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.actor == 'dependabot[bot]'
+    uses: jae-labs/.github/.github/workflows/dependabot-auto-merge-reusable.yml@861657f58c468a7cf9f7957e977351693344e897
