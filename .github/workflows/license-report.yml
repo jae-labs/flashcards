@@ -16,3 +16,5 @@ concurrency:
 jobs:
   license-report:
     uses: jae-labs/.github/.github/workflows/license-report-reusable.yml@main
+    secrets:
+      HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}

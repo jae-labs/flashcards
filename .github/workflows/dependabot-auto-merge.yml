@@ -16,3 +16,5 @@ jobs:
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.actor == 'dependabot[bot]'
     uses: jae-labs/.github/.github/workflows/dependabot-auto-merge-reusable.yml@main
+    secrets:
+      HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}

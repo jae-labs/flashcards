@@ -44,8 +44,51 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     steps:
+      - name: Record CI job start for Buildevents
+        id: honeycomb_job_started
+        continue-on-error: true
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: printf 'epoch=%s\n' "$(date +%s)" >> "$GITHUB_OUTPUT"
+
       - name: Require organization CI to pass
         uses: jae-labs/.github/.github/actions/ci-gate-results@7f25ce1d354202145904e981283935deb0e90b9e
         with:
           expected: '{"shared-ci":"success"}'
           actual: '{"shared-ci":"${{ needs.shared-ci.result }}"}'
+
+      - name: Set up Honeycomb Buildevents
+        id: honeycomb_buildevents
+        if: >-
+          ${{ !cancelled() && env.HONEYCOMB_API_KEY != '' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
+          BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
+        uses: honeycombio/gha-buildevents@1dad608d8534ec0fdf57e7503ceb8256b5ddc531 # ratchet:honeycombio/gha-buildevents@v4.0.0
+        with:
+          apikey: ${{ env.HONEYCOMB_API_KEY }}
+          dataset: gha-builds
+          send-init-event: 'false'
+
+      - name: Publish Honeycomb job timing
+        if: ${{ !cancelled() && steps.honeycomb_buildevents.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          BUILDEVENT_FILE: ${{ runner.temp }}/ci-job-buildevents.logfmt
+          CI_JOB_START: ${{ steps.honeycomb_job_started.outputs.epoch }}
+          CI_JOB_RESULT: ${{ job.status }}
+        run: |
+          set -euo pipefail
+          case "$CI_JOB_RESULT" in success|failure) ;; *) exit 0 ;; esac
+          [[ "$CI_JOB_START" =~ ^[0-9]+$ ]] || exit 0
+          # The upstream action's trace is shared by all jobs in the workflow.
+          # Emit a distinct job root and keep its GitHub metadata in the event.
+          trace_id=$(printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "caller-gate" "${CI_MATRIX:-}" | sha256sum 2>/dev/null | cut -c1-32) ||
+            trace_id=$(printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "caller-gate" "${CI_MATRIX:-}" | shasum -a 256 | cut -c1-32)
+          printf '\njob.status=%s\nci.signal=job\n' "$CI_JOB_RESULT" >> "$BUILDEVENT_FILE"
+          buildevents build "$trace_id" "$CI_JOB_START" "$CI_JOB_RESULT"
