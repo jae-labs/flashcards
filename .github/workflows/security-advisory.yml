@@ -1,7 +1,6 @@
----
 name: Security advisory
 
-"on":
+on:
   push:
     branches: [main]
   workflow_dispatch:
@@ -11,10 +10,8 @@ permissions:
 
 concurrency:
   group: security-advisory-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   security:
-    uses: jae-labs/.github/.github/workflows/security-advisory-reusable.yml@main
-    secrets:
-      HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
+    uses: jae-labs/.github/.github/workflows/reusable-ops-security-advisory.yml@main

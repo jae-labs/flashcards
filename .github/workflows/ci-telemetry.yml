@@ -1,13 +1,15 @@
 name: CI telemetry
+
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
 
-permissions: {}
+permissions:
+  actions: read
 
 jobs:
   publish:
-    uses: jae-labs/.github/.github/workflows/observed-ci-telemetry.yml@main
+    uses: jae-labs/.github/.github/workflows/reusable-ops-telemetry.yml@main
     secrets:
       HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}

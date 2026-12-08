@@ -1,7 +1,6 @@
----
 name: License Report
 
-"on":
+on:
   push:
     branches: [main]
   workflow_dispatch:
@@ -10,11 +9,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: license-report-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: license-report-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   license-report:
-    uses: jae-labs/.github/.github/workflows/license-report-reusable.yml@main
-    secrets:
-      HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
+    uses: jae-labs/.github/.github/workflows/reusable-ops-license-report.yml@main
