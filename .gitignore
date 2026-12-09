@@ -30,11 +30,11 @@ Network Trash Folder
 Temporary Items
 .apdisk
 
+# Windows
+Thumbs.db
+
 ### https://github.com/github/gitignore/blob/main/Go.gitignore ###
 
-# If you prefer the allow list template instead of the deny list, see community template:
-# https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
-#
 # Binaries for programs and plugins
 *.exe
 *.exe~
@@ -51,9 +51,6 @@ coverage.*
 *.coverprofile
 profile.cov
 
-# Dependency directories (remove the comment below to include it)
-# vendor/
-
 # Go workspace file
 go.work
 go.work.sum
@@ -63,9 +60,16 @@ go.work.sum
 .env.*
 !.env.example
 
-# Editor/IDE
-# .idea/
-# .vscode/
+# Logs
+*.log
 
-# AI
-.claude
+# Editor/IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Agent and AI tooling state
+.claude/
+.codex/
+.antigravitycli/
