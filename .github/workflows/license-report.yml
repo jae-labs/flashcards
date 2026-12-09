@@ -1,4 +1,4 @@
-name: License Report
+name: License report
 
 on:
   push:
