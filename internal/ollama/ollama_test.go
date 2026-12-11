@@ -3,6 +3,7 @@ package ollama
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -211,20 +212,22 @@ func TestGenerateQAErrorCases(t *testing.T) {
 }
 
 func TestGenerateQATimeout(t *testing.T) {
-	// Create a server that delays response
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(2 * time.Second) // Delay longer than context timeout
-		w.WriteHeader(http.StatusOK)
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
 	}))
 	defer server.Close()
+	defer close(release)
 
-	// Create context with short timeout
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 
-	_, err := GenerateQA(ctx, "test-model", server.URL, "test prompt")
-	if err == nil {
-		t.Error("GenerateQA() should return error on timeout")
+	response, err := GenerateQA(ctx, "test-model", server.URL, "test prompt")
+	if response != "" || !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("GenerateQA() = (%q, %v); want no response and a deadline error", response, err)
 	}
 }
 

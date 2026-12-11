@@ -178,22 +178,3 @@ func TestSpinnerModelView(t *testing.T) {
 		t.Errorf("View() should return the message when done, got: %s", view)
 	}
 }
-
-func TestExecute(t *testing.T) {
-	// Test Execute with invalid command (should not panic)
-	// We can't easily test os.Exit, but we can test that the function exists
-	// and doesn't panic on invalid input by running it in a way that catches errors
-	originalArgs := os.Args
-	defer func() {
-		os.Args = originalArgs
-		if r := recover(); r != nil {
-			t.Errorf("Execute() panicked: %v", r)
-		}
-	}()
-
-	// Set args to trigger error path
-	os.Args = []string{"flashcards", "invalid-command"}
-	// Note: We can't actually call Execute() here as it calls os.Exit(1)
-	// This test just verifies the function compiles
-	t.Log("Execute function exists and compiles")
-}

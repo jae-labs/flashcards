@@ -309,14 +309,18 @@ func TestAdminModelHandleCreateView(t *testing.T) {
 		t.Error("View should stay in adminCreate")
 	}
 
-	// Test enter (will try to create, but may fail validation)
+	// An empty form must stay open without writing to the database.
 	model.view = adminCreate
 	enterMsg := tea.KeyMsg{Type: tea.KeyEnter}
 	newModel, _ = model.handleCreateView(enterMsg)
 	updatedModel = newModel.(*AdminModel)
-	// Should show error since form is empty
-	if updatedModel.status.Error == "" {
-		t.Log("Note: Error message may be empty if validation passes")
+	if updatedModel.view != adminCreate || updatedModel.status.Error == "" {
+		t.Fatalf("empty create form should stay open with feedback: view=%v, error=%q",
+			updatedModel.view, updatedModel.status.Error)
+	}
+	saved, err := s.GetAllFlashcards()
+	if err != nil || len(saved) != 0 {
+		t.Fatalf("empty create form changed database: cards=%v, error=%v", saved, err)
 	}
 }
 
@@ -328,8 +332,12 @@ func TestAdminModelHandleEditView(t *testing.T) {
 	}
 	defer s.Close()
 
-	flashcards := []store.Flashcard{
-		{ID: 1, Question: questionOne, Answer: answerOne, RevisitIn: 0},
+	if err := s.InsertFlashcard(store.Flashcard{File: testFileName, Question: questionOne, Answer: answerOne}); err != nil {
+		t.Fatal(err)
+	}
+	flashcards, err := s.GetAllFlashcards()
+	if err != nil || len(flashcards) != 1 {
+		t.Fatalf("expected one seeded card: cards=%v, error=%v", flashcards, err)
 	}
 	model := NewAdminModel(s, flashcards)
 	model.view = adminEdit
@@ -354,19 +362,31 @@ func TestAdminModelHandleEditView(t *testing.T) {
 		t.Error("View should stay in adminEdit")
 	}
 
-	// Test enter (will try to update)
+	// Submitting valid changes must update the original stored card.
 	model.view = adminEdit
 	model.selected = 0
 	model.loadSelectedIntoForm()
-	model.questionInput.SetValue("Updated " + questionOne)
-	model.answerInput.SetValue("Updated A1")
+	const revisedQuestion, revisedAnswer = "Revised prompt", "Revised response"
+	model.questionInput.SetValue(revisedQuestion)
+	model.answerInput.SetValue(revisedAnswer)
 	model.revisitInput.SetValue("5")
 	enterMsg := tea.KeyMsg{Type: tea.KeyEnter}
 	newModel, _ = model.handleEditView(enterMsg)
 	updatedModel = newModel.(*AdminModel)
-	// Should either succeed or show error
-	if updatedModel.view != adminList && updatedModel.status.Error == "" {
-		t.Log("Update may have succeeded or validation passed")
+	if updatedModel.view != adminList || updatedModel.status.Error != "" {
+		t.Fatalf("valid edit should return to the list: view=%v, error=%q",
+			updatedModel.view, updatedModel.status.Error)
+	}
+	saved, err := s.GetAllFlashcards()
+	if err != nil || len(saved) != 1 {
+		t.Fatalf("expected one saved card: cards=%v, error=%v", saved, err)
+	}
+	want := flashcards[0]
+	want.Question = revisedQuestion
+	want.Answer = revisedAnswer
+	want.RevisitIn = 5
+	if saved[0] != want {
+		t.Errorf("saved card = %+v; want %+v", saved[0], want)
 	}
 
 	// Test key input
