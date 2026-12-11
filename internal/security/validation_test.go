@@ -137,8 +137,8 @@ func TestValidateURL(t *testing.T) {
 			wantErr: false,
 		},
 		{
-			name:    "invalid hostname",
-			rawURL:  "http://192.168.1.1:11434/api/generate",
+			name:    "non-loopback documentation address",
+			rawURL:  "http://192.0.2.1:11434/api/generate",
 			wantErr: true,
 		},
 		{
