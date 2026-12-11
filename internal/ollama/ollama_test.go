@@ -98,67 +98,58 @@ func TestParseFlashcards(t *testing.T) {
 }
 
 func TestGenerateQA(t *testing.T) {
-	// Create a test server that mocks Ollama API
+	const (
+		model  = "study-model:stable"
+		prompt = "Use these notes exactly:\n# Orbital periods"
+		path   = "/api/generate"
+	)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Verify request method
-		if r.Method != "POST" {
-			t.Errorf("Expected POST, got %s", r.Method)
+		if r.Method != http.MethodPost || r.URL.Path != path {
+			t.Errorf("request = %s %s; want POST %s", r.Method, r.URL.Path, path)
 		}
-
-		// Verify content type
-		contentType := r.Header.Get("Content-Type")
-		if contentType != "application/json" {
-			t.Errorf("Expected Content-Type application/json, got %s", contentType)
+		if contentType := r.Header.Get("Content-Type"); contentType != "application/json" {
+			t.Errorf("Content-Type = %q; want application/json", contentType)
 		}
-
-		// Parse request body
 		var req OllamaRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			t.Errorf("Failed to decode request: %v", err)
+			t.Errorf("decode JSON request: %v", err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if req.Model != model || req.Prompt != prompt {
+			t.Errorf("request = %+v; want model %q and prompt %q", req, model, prompt)
 		}
 
-		// Verify request fields
-		if req.Model == "" {
-			t.Error("Model should not be empty")
-		}
-		if req.Prompt == "" {
-			t.Error("Prompt should not be empty")
-		}
-
-		// Send streaming response (Ollama format)
-		w.Header().Set("Content-Type", "application/json")
-
-		// Send multiple chunks
-		chunks := []map[string]interface{}{
+		w.Header().Set("Content-Type", "application/x-ndjson")
+		encoder := json.NewEncoder(w)
+		chunks := []map[string]any{
 			{responseField: "Q: " + goQuestion + "\nA: ", doneField: false},
 			{responseField: programmingLanguageAnswer, doneField: false},
 			{responseField: "\nQ: What is Python?\nA: ", doneField: false},
 			{responseField: "Another language", doneField: true},
+			{responseField: "\nQ: Unexpected extra card?\nA: Discard this", doneField: false},
 		}
-
-		for _, chunk := range chunks {
-			if err := json.NewEncoder(w).Encode(chunk); err != nil {
-				t.Errorf("Failed to encode response: %v", err)
+		for i, chunk := range chunks {
+			if err := encoder.Encode(chunk); err != nil {
+				t.Errorf("encode chunk: %v", err)
 				return
 			}
-			w.(http.Flusher).Flush()
+			// Buffer the completion and surplus records together so the
+			// client receives both and must honor done, not just EOF.
+			if i < len(chunks)-2 {
+				w.(http.Flusher).Flush()
+			}
 		}
 	}))
 	defer server.Close()
 
-	ctx := context.Background()
-	model := "test-model"
-	url := server.URL
-	prompt := "Generate flashcards"
-
-	result, err := GenerateQA(ctx, model, url, prompt)
+	got, err := GenerateQA(context.Background(), model, server.URL+path, prompt)
 	if err != nil {
-		t.Fatalf("GenerateQA() error = %v", err)
+		t.Fatal(err)
 	}
-
-	expected := "Q: " + goQuestion + "\nA: " + programmingLanguageAnswer + "\nQ: What is Python?\nA: Another language"
-	if result != expected {
-		t.Errorf("GenerateQA() = %q, expected %q", result, expected)
+	want := "Q: " + goQuestion + "\nA: " + programmingLanguageAnswer + "\nQ: What is Python?\nA: Another language"
+	if got != want {
+		t.Errorf("GenerateQA() = %q; want %q", got, want)
 	}
 }
 
