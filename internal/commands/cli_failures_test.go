@@ -1,0 +1,97 @@
+package commands
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+const runExitTest = "FLASHCARDS_TEST_RUN_CLI"
+
+func TestCLIExitStatus(t *testing.T) {
+	if os.Getenv(runExitTest) == "1" {
+		for i, arg := range os.Args {
+			if arg == "--" {
+				RootCmd.SetArgs(os.Args[i+1:])
+				Execute()
+				return
+			}
+		}
+		t.Fatal("missing subprocess argument separator")
+	}
+
+	workDir := t.TempDir()
+	dataDir := filepath.Join(workDir, "data")
+	blocker := filepath.Join(workDir, "not-a-directory")
+	if err := os.WriteFile(blocker, []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dataDir, "flashcards.db"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	validDataDir := filepath.Join(workDir, "valid")
+
+	tests := []struct {
+		name, dataDir, url, want string
+		args                     []string
+	}{
+		{name: "unknown command", dataDir: validDataDir, args: []string{"unknown-command"}, want: "unknown command"},
+		{name: "data directory blocked", dataDir: blocker, args: []string{"review"}, want: "Could not create data directory"},
+		{name: "database path is a directory", dataDir: dataDir, args: []string{"review"}, want: "Database initialization failed"},
+		{name: "missing generation path", dataDir: validDataDir, args: []string{"generate"}, want: "Please provide a file or folder"},
+		{name: "generation path does not exist", dataDir: validDataDir, args: []string{"generate", "--path", filepath.Join(workDir, "absent.md")}, want: "Invalid file path"},
+		{name: "invalid Ollama target", dataDir: validDataDir, args: []string{"generate", "--path", workDir}, url: "http://%", want: "Invalid Ollama URL"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			args := append([]string{"-test.run=^TestCLIExitStatus$", "--"}, tc.args...)
+			cli := exec.CommandContext(ctx, os.Args[0], args...)
+			cli.Env = append(os.Environ(), runExitTest+"=1", "FLASHCARDS_DATA_DIR="+tc.dataDir, "FLASHCARDS_OLLAMA_URL="+tc.url)
+			output, err := cli.CombinedOutput()
+			var exitErr *exec.ExitError
+			if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
+				t.Fatalf("got process error %v and output %q; want exit 1", err, output)
+			}
+			if !strings.Contains(string(output), tc.want) {
+				t.Errorf("output %q does not contain %q", output, tc.want)
+			}
+		})
+	}
+}
+
+func TestGenerateSkipsFileWhenDatabaseCannotBeRead(t *testing.T) {
+	database := useTestStore(t)
+	database.Close()
+	notePath := filepath.Join(t.TempDir(), "notes.md")
+	if err := os.WriteFile(notePath, []byte("# Synthetic notes"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FLASHCARDS_OLLAMA_URL", "")
+	flags := GenerateCmd.Flags()
+	oldPath, err := flags.GetString("path")
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldChanged := flags.Changed("path")
+	t.Cleanup(func() {
+		if err := flags.Set("path", oldPath); err != nil {
+			t.Error(err)
+		}
+		flags.Lookup("path").Changed = oldChanged
+	})
+	if err := flags.Set("path", notePath); err != nil {
+		t.Fatal(err)
+	}
+	output := captureCommandOutput(t, func() { GenerateCmd.Run(GenerateCmd, nil) })
+	if !strings.Contains(output, "DB query error") {
+		t.Errorf("output %q did not identify a database query error", output)
+	}
+}
