@@ -1,31 +1,28 @@
 package main
 
 import (
-	"os"
+	"bytes"
+	"strings"
 	"testing"
+
+	"github.com/jae-labs/flashcards/internal/commands"
 )
 
-func TestMain(t *testing.T) {
-	// Test that main function exists and doesn't panic immediately
-	// We can't easily test the full execution since it calls os.Exit
-	// But we can verify the package compiles and the function exists
-	// The main function is automatically tested by compilation
-	t.Log("Main function exists (verified by compilation)")
-}
+func TestMainPrintsHelp(t *testing.T) {
+	var output bytes.Buffer
+	originalOutput := commands.RootCmd.OutOrStdout()
+	commands.RootCmd.SetOut(&output)
+	commands.RootCmd.SetArgs([]string{"--help"})
+	t.Cleanup(func() {
+		commands.RootCmd.SetOut(originalOutput)
+		commands.RootCmd.SetArgs(nil)
+	})
 
-// TestMainFunctionExecution tests that main can be called in a subprocess
-// Note: This is a basic test to ensure the function exists
-func TestMainFunctionCompiles(t *testing.T) {
-	// Save original args
-	originalArgs := os.Args
-	defer func() {
-		os.Args = originalArgs
-	}()
+	main()
 
-	// Set minimal args to avoid actual execution
-	os.Args = []string{"flashcards", "--help"}
-
-	// Just verify the package compiles and main is callable
-	// We can't actually run main() as it calls os.Exit(1) on errors
-	t.Log("Main function compiles successfully")
+	for _, want := range []string{"Usage:", "generate", "review", "admin"} {
+		if !strings.Contains(output.String(), want) {
+			t.Errorf("help missing %q in %s", want, &output)
+		}
+	}
 }
