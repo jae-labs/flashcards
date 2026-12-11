@@ -138,15 +138,11 @@ func TestEnsureDataDir(t *testing.T) {
 	}
 }
 
-func TestDefaultConfigErrorCase(t *testing.T) {
-	// Test DefaultConfig when UserHomeDir fails
-	// This is hard to test directly, but we can verify it handles the fallback
-	// The function should still work even if UserHomeDir fails
-	// We can't easily mock os.UserHomeDir, so we test that the function
-	// doesn't panic and returns a valid config
-	// Note: DefaultConfig() always returns a non-nil pointer, so we just verify it works
+func TestDefaultConfigFallsBackWhenHomeIsUnset(t *testing.T) {
+	t.Setenv("HOME", "")
 	cfg := DefaultConfig()
-	if cfg.DataDir == "" {
-		t.Error("DefaultConfig() should set DataDir even on error")
+	if cfg.DataDir != ".flashcards" ||
+		cfg.DatabasePath != filepath.Join(".flashcards", "flashcards.db") {
+		t.Errorf("unexpected fallback paths: %q, %q", cfg.DataDir, cfg.DatabasePath)
 	}
 }
