@@ -31,7 +31,7 @@ jobs:
     permissions: {}
     steps:
       - name: Require all CI jobs to succeed
-        uses: jae-labs/.github/.github/actions/ci-gate-results@main
+        uses: jae-labs/.github/.github/actions/ci-gate-results@b9550c89f28d5592fb81c81a12dbd2d5527b002c
         with:
           expected: >-
             {
