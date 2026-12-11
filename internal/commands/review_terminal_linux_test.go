@@ -1,0 +1,152 @@
+package commands
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jae-labs/flashcards/internal/store"
+	"golang.org/x/sys/unix"
+)
+
+func TestReviewPersistsOnlyScheduledCards(t *testing.T) {
+	database := useTestStore(t)
+	const selectedFile = "biology.md"
+	cards := []store.Flashcard{
+		{File: selectedFile, Question: "Which organ pumps blood?", Answer: "The heart."},
+		{File: selectedFile, Question: "How do plants make sugar?", Answer: "Photosynthesis."},
+		{File: "geography.md", Question: "Which ocean borders Chile?", Answer: "Pacific Ocean."},
+		{File: selectedFile, Question: "What do mammals breathe?", Answer: "Oxygen."},
+	}
+	for _, card := range cards {
+		if err := database.InsertFlashcard(card); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	runInTerminal(t, func() { ReviewCmd.Run(ReviewCmd, nil) }, []terminalStep{
+		{screen: "please select file(s)", keys: "j \r"},
+		{screen: cards[0].Question, keys: "\r"},
+		{screen: cards[0].Answer, keys: "c"},
+		{screen: "Revisit in (days)", keys: "7"},
+		{screen: cards[1].Question, keys: "\r"},
+		{screen: cards[1].Answer, keys: "i"},
+		{screen: cards[3].Question, keys: "q"},
+		{screen: "revisitin=7"},
+	})
+
+	got, err := database.GetAllFlashcards()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != len(cards) {
+		t.Fatalf("got %d cards, want %d", len(got), len(cards))
+	}
+	for _, card := range got {
+		wantDays := 0
+		if card.Question == cards[0].Question {
+			wantDays = 7
+		}
+		if card.RevisitIn != wantDays {
+			t.Errorf("%q revisit interval = %d, want %d", card.Question, card.RevisitIn, wantDays)
+		}
+	}
+}
+
+func TestReviewHandlesSelectionWithoutDueCards(t *testing.T) {
+	database := useTestStore(t)
+	if err := database.InsertFlashcard(store.Flashcard{
+		File: "biology.md", Question: "Which organ pumps blood?", Answer: "The heart.", RevisitIn: 7,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name, keys, message string
+	}{
+		{name: "quit selection", keys: "q", message: "No files selected"},
+		{name: "select future cards", keys: " \r", message: "No flashcards due for review"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runInTerminal(t, func() { ReviewCmd.Run(ReviewCmd, nil) }, []terminalStep{
+				{screen: "please select file(s)", keys: tc.keys},
+				{screen: tc.message},
+			})
+		})
+	}
+}
+
+type terminalStep struct {
+	screen string
+	keys   string
+}
+
+// Bubble Tea needs a terminal even when the caller provides stdin. Drive the
+// actual command through a Linux pseudo-terminal so keyboard input, both
+// screens, and the final database state are tested without sleeps or a real TTY.
+func runInTerminal(t *testing.T, run func(), steps []terminalStep) {
+	t.Helper()
+	master, err := os.OpenFile("/dev/ptmx", os.O_RDWR|unix.O_NOCTTY|unix.O_NONBLOCK, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer master.Close()
+	if err := unix.IoctlSetPointerInt(int(master.Fd()), unix.TIOCSPTLCK, 0); err != nil {
+		t.Fatal(err)
+	}
+	number, err := unix.IoctlGetInt(int(master.Fd()), unix.TIOCGPTN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	terminal, err := os.OpenFile(fmt.Sprintf("/dev/pts/%d", number), os.O_RDWR|unix.O_NOCTTY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer terminal.Close()
+	if err := unix.IoctlSetWinsize(int(terminal.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: 30, Col: 100}); err != nil {
+		t.Fatal(err)
+	}
+	if err := master.SetReadDeadline(time.Now().Add(8 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+
+	stdin, stdout := os.Stdin, os.Stdout
+	os.Stdin, os.Stdout = terminal, terminal
+	defer func() { os.Stdin, os.Stdout = stdin, stdout }()
+	driver := make(chan error, 1)
+	go func() {
+		err := driveTerminal(master, steps)
+		if err != nil {
+			_ = master.Close() // Unblock the command if a screen did not appear.
+		}
+		driver <- err
+	}()
+
+	run()
+	if err := <-driver; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func driveTerminal(master *os.File, steps []terminalStep) error {
+	var pending string
+	var chunk [4096]byte
+	for _, step := range steps {
+		for !strings.Contains(pending, step.screen) {
+			n, err := master.Read(chunk[:])
+			pending += string(chunk[:n])
+			if err != nil && !strings.Contains(pending, step.screen) {
+				return fmt.Errorf("waiting for %q: %w (terminal output %q)", step.screen, err, pending)
+			}
+		}
+		_, pending, _ = strings.Cut(pending, step.screen)
+		if step.keys != "" {
+			if _, err := master.WriteString(step.keys); err != nil {
+				return fmt.Errorf("sending keys after %q: %w", step.screen, err)
+			}
+		}
+	}
+	return nil
+}
