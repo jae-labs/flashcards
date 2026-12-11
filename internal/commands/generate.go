@@ -19,17 +19,25 @@ import (
 	"github.com/spf13/cobra"
 )
 
+type generationFinished string
+
 type spinnerModel struct {
-	spinner spinner.Model
-	msg     string
-	done    bool
+	spinner  spinner.Model
+	generate tea.Cmd
+	msg      string
+	done     bool
 }
 
 func (m spinnerModel) Init() tea.Cmd {
-	return m.spinner.Tick
+	return tea.Batch(m.spinner.Tick, m.generate)
 }
 
 func (m spinnerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if result, ok := msg.(generationFinished); ok {
+		m.msg = string(result)
+		m.done = true
+		return m, tea.Quit
+	}
 	if tickMsg, ok := msg.(spinner.TickMsg); ok {
 		if m.done {
 			return m, tea.Quit
@@ -43,7 +51,7 @@ func (m spinnerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m spinnerModel) View() string {
 	if m.done {
-		return m.msg
+		return "" // The caller prints the final result after the spinner stops.
 	}
 	return fmt.Sprintf("%s Generating flashcards...", m.spinner.View())
 }
@@ -127,70 +135,56 @@ A: 4
 Markdown:
 %s`, string(data))
 
-			doneChan := make(chan string)
-			go func() {
-				// Create context with timeout for Ollama request
-				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-				defer cancel()
-
-				resp, err := ollama.GenerateQA(ctx, model, cfg.OllamaURL, prompt)
-				if err != nil {
-					doneChan <- fmt.Sprintf("Ollama error: %v", err)
-					return
-				}
-				// DEBUG: Print raw Ollama response for troubleshooting
-				// tui.PrintInfo("Raw Ollama response:")
-				// tui.PrintInfo(resp)
-				qas, err := ollama.ParseFlashcards(resp)
-				if err != nil {
-					doneChan <- fmt.Sprintf("Ollama parsing error: %v", err)
-					return
-				}
-				count := 0
-				for _, qa := range qas {
-					fc := store.Flashcard{
-						File:      absPath,
-						Question:  qa["question"],
-						Answer:    qa["answer"],
-						RevisitIn: 0, // Due immediately
-					}
-					err := Store.InsertFlashcard(fc)
-					if err != nil {
-						tui.PrintError("DB insert error:", err)
-					} else {
-						count++
-					}
-				}
-				if count > 0 {
-					doneChan <- fmt.Sprintf("Processed: %s (%d flashcards generated)", absPath, count)
-				} else {
-					doneChan <- fmt.Sprintf("No flashcards inserted for: %s", absPath)
-				}
-			}()
-
-			sm := spinnerModel{spinner: spinner.New(), done: false}
-			p := tea.NewProgram(&sm)
-
-			go func() {
-				for msg := range doneChan {
-					sm.msg = msg
-					sm.done = true
-					p.Quit()
-				}
-			}()
-
-			if _, err := p.Run(); err != nil {
-				tui.PrintError("TUI error:", err)
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+			database := Store
+			sm := spinnerModel{
+				spinner: spinner.New(),
+				generate: func() tea.Msg {
+					return generateFlashcards(ctx, database, model, cfg.OllamaURL, prompt, absPath)
+				},
 			}
-			if sm.msg != "" {
-				if sm.done {
-					tui.PrintSuccess(sm.msg)
-				} else {
-					tui.PrintInfo(sm.msg)
-				}
+			result, err := tea.NewProgram(sm).Run()
+			cancel()
+			if err != nil {
+				tui.PrintError("TUI error:", err)
+				continue
+			}
+			finished, ok := result.(spinnerModel)
+			if ok && finished.done && finished.msg != "" {
+				tui.PrintSuccess(finished.msg)
 			}
 		}
 	},
+}
+
+func generateFlashcards(ctx context.Context, database *store.Store, model, url, prompt, absPath string) generationFinished {
+	resp, err := ollama.GenerateQA(ctx, model, url, prompt)
+	if err != nil {
+		return generationFinished(fmt.Sprintf("Ollama error: %v", err))
+	}
+	qas, err := ollama.ParseFlashcards(resp)
+	if err != nil {
+		return generationFinished(fmt.Sprintf("Ollama parsing error: %v", err))
+	}
+
+	count := 0
+	for _, qa := range qas {
+		fc := store.Flashcard{
+			File:      absPath,
+			Question:  qa["question"],
+			Answer:    qa["answer"],
+			RevisitIn: 0,
+		}
+		if err := database.InsertFlashcard(fc); err != nil {
+			tui.PrintError("DB insert error:", err)
+		} else {
+			count++
+		}
+	}
+	if count > 0 {
+		return generationFinished(fmt.Sprintf("Processed: %s (%d flashcards generated)", absPath, count))
+	}
+	return generationFinished(fmt.Sprintf("No flashcards inserted for: %s", absPath))
 }
 
 func init() {
