@@ -17,5 +17,6 @@ jobs:
     uses: jae-labs/.github/.github/workflows/repo-flashcards-coverage.yml@main
     permissions:
       contents: read
+      id-token: write
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
