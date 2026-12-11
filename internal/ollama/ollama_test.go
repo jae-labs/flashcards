@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -229,8 +230,8 @@ func TestGenerateQATimeout(t *testing.T) {
 
 func TestGenerateQAInvalidURL(t *testing.T) {
 	ctx := context.Background()
-	_, err := GenerateQA(ctx, "test-model", "http://invalid-url-that-does-not-exist:12345", "test prompt")
-	if err == nil {
-		t.Error("GenerateQA() should return error for invalid URL")
+	_, err := GenerateQA(ctx, "test-model", "http://%", "test prompt")
+	if err == nil || !strings.Contains(err.Error(), "failed to create request") {
+		t.Fatalf("GenerateQA() error = %v; want a request creation error", err)
 	}
 }
