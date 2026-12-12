@@ -32,6 +32,16 @@ func TestReviewPersistsOnlyCompletedScheduleChoices(t *testing.T) {
 		}
 	}
 
+	// Observe even same-value writes: checking only the final intervals
+	// can't distinguish a skipped update from a redundant write.
+	if _, err := database.DB.Exec(`CREATE TABLE review_write_log (card_id INTEGER NOT NULL);
+		CREATE TRIGGER record_review_write AFTER UPDATE OF revisitin ON flashcards
+		BEGIN
+			INSERT INTO review_write_log (card_id) VALUES (NEW.id);
+		END`); err != nil {
+		t.Fatal(err)
+	}
+
 	runInTerminal(t, func() { ReviewCmd.Run(ReviewCmd, nil) }, []terminalStep{
 		{screen: testPickerScreen, keys: "j \r"},
 		{screen: cards[0].Question, keys: "\r"},
@@ -73,6 +83,14 @@ func TestReviewPersistsOnlyCompletedScheduleChoices(t *testing.T) {
 	}
 	if len(wantDays) != 0 {
 		t.Errorf("expected cards missing: %v", wantDays)
+	}
+
+	var writes int
+	if err := database.DB.QueryRow("SELECT COUNT(*) FROM review_write_log").Scan(&writes); err != nil {
+		t.Fatal(err)
+	}
+	if writes != 1 {
+		t.Errorf("schedule writes = %d, want exactly one for the completed choice", writes)
 	}
 }
 
