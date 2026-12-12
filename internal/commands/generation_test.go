@@ -93,3 +93,35 @@ func TestGenerationReportsResultAndPersistsCards(t *testing.T) {
 		})
 	}
 }
+
+func TestGenerateReportsRejectedInsertAndKeepsOtherCards(t *testing.T) {
+	database := useTestStore(t)
+	if _, err := database.DB.Exec(`CREATE TRIGGER reject_one_card BEFORE INSERT ON flashcards
+		WHEN NEW.question = 'Reject this card?' BEGIN SELECT RAISE(ABORT, 'fixture: insert unavailable'); END;`); err != nil {
+		t.Fatal(err)
+	}
+	transport := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = transport })
+	http.DefaultTransport = syntheticGenerationTransport(func(*http.Request) (*http.Response, error) {
+		const response = `{"response":"Q: Reject this card?\nA: Do not save.\nQ: Keep this card?\nA: Save it.","done":true}`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(response))}, nil
+	})
+
+	var result generationFinished
+	output := captureCommandOutput(t, func() {
+		result = generateFlashcards(t.Context(), database, "test-model", "http://localhost:11434/api/generate", "synthetic note", "planets.md")
+	})
+	if !strings.Contains(output, "DB insert error:") || !strings.Contains(output, "fixture: insert unavailable") {
+		t.Fatalf("got %q, want insert diagnostic", output)
+	}
+	if got, want := string(result), "Processed: planets.md (1 flashcards generated)"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	cards, err := database.GetAllFlashcards()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cards) != 1 || cards[0].Question != "Keep this card?" || cards[0].Answer != "Save it." {
+		t.Fatalf("got %#v, want only the successfully saved card", cards)
+	}
+}
