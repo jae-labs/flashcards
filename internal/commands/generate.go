@@ -79,9 +79,9 @@ Each flashcard is stored in the local SQLite database for review.`,
 
 		// Load configuration
 		cfg := config.LoadConfig()
-		model := Model // Use command line flag if provided, otherwise default
-		if model == "" {
-			model = cfg.OllamaModel
+		model := cfg.OllamaModel
+		if flag := cmd.Flag("model"); flag != nil && flag.Changed && flag.Value.String() != "" {
+			model = flag.Value.String()
 		}
 
 		// Validate Ollama URL

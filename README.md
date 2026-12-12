@@ -163,7 +163,8 @@ Use `ollama pull <model>` to update or change models.
 
 ### How do I change the default Ollama model?
 
-You can use the `--model` flag to specify the Ollama model for flashcard generation.
+Set `FLASHCARDS_MODEL` to change the default Ollama model. Use `--model` to override it for one run.
+If neither is set, Flashcards uses `llama3.1`.
 
 ## Screenshots
 

@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -8,48 +9,79 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jae-labs/flashcards/internal/ollama"
+	"github.com/jae-labs/flashcards/internal/store"
 )
 
-func TestGenerateCommandPersistsModelResponse(t *testing.T) {
-	database := useTestStore(t)
-	note := filepath.Join(t.TempDir(), "notes.md")
+func TestGenerateCommandUsesConfiguredModelAndPersistsResponse(t *testing.T) {
+	const (
+		defaultModel = "llama3.1"
+		envModel     = "env-model"
+		flagModel    = "flag-model"
+	)
+	for _, tc := range []struct {
+		name, env, flag, want string
+	}{
+		{name: "built-in default", want: defaultModel},
+		{name: "environment overrides default", env: envModel, want: envModel},
+		{name: "flag overrides environment", env: envModel, flag: flagModel, want: flagModel},
+		{name: "explicit default flag overrides environment", env: envModel, flag: defaultModel, want: defaultModel},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			testGenerateCommandModel(t, tc.env, tc.flag, tc.want)
+		})
+	}
+}
+
+func testGenerateCommandModel(t *testing.T, modelEnv, modelFlag, wantModel string) {
+	t.Helper()
+	dataDir := t.TempDir()
+	note := filepath.Join(dataDir, "notes.md")
 	const source = "# The red planet"
 	if err := os.WriteFile(note, []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("FLASHCARDS_OLLAMA_URL", "http://localhost:11434/api/generate")
 
-	flags := GenerateCmd.Flags()
-	oldPath, err := flags.GetString("path")
-	if err != nil {
-		t.Fatal(err)
+	t.Setenv("FLASHCARDS_DATA_DIR", dataDir)
+	t.Setenv("FLASHCARDS_MODEL", modelEnv)
+
+	for _, name := range []string{"path", "model"} {
+		flag := GenerateCmd.Flag(name)
+		previous, changed := flag.Value.String(), flag.Changed
+		t.Cleanup(func() {
+			if err := flag.Value.Set(previous); err != nil {
+				t.Error(err)
+			}
+			flag.Changed = changed
+		})
 	}
-	pathFlag := flags.Lookup("path")
-	wasChanged := pathFlag.Changed
+	previousStore := Store
 	t.Cleanup(func() {
-		if err := flags.Set("path", oldPath); err != nil {
-			t.Error(err)
-		}
-		pathFlag.Changed = wasChanged
+		RootCmd.SetArgs(nil)
+		Store = previousStore
 	})
-	if err := flags.Set("path", note); err != nil {
-		t.Fatal(err)
+	args := []string{"generate", "--path", note}
+	if modelFlag != "" {
+		args = append(args, "--model", modelFlag)
 	}
+	RootCmd.SetArgs(args)
 
 	spinnerShown := make(chan struct{})
+	requestedModel := make(chan string, 1)
 	transport := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = transport })
 	http.DefaultTransport = syntheticGenerationTransport(func(req *http.Request) (*http.Response, error) {
-		body, err := io.ReadAll(req.Body)
-		if err != nil {
+		defer func() { _ = req.Body.Close() }()
+		var payload ollama.OllamaRequest
+		if err := json.NewDecoder(req.Body).Decode(&payload); err != nil {
 			return nil, err
 		}
-		if err := req.Body.Close(); err != nil {
-			return nil, err
+		if req.Method != http.MethodPost || !strings.Contains(payload.Prompt, source) {
+			return nil, fmt.Errorf("unexpected model request: %s %+v", req.Method, payload)
 		}
-		if req.Method != http.MethodPost || !strings.Contains(string(body), source) {
-			return nil, fmt.Errorf("unexpected model request: %s %s", req.Method, body)
-		}
+		requestedModel <- payload.Model
 		// Complete only after the actual terminal has rendered the spinner.
 		select {
 		case <-spinnerShown:
@@ -62,10 +94,27 @@ func TestGenerateCommandPersistsModelResponse(t *testing.T) {
 		}, nil
 	})
 
-	runInTerminal(t, func() { GenerateCmd.Run(GenerateCmd, nil) }, []terminalStep{
+	runInTerminal(t, func() {
+		if err := RootCmd.Execute(); err != nil {
+			t.Fatal(err)
+		}
+	}, []terminalStep{
 		{screen: "Generating flashcards", shown: spinnerShown},
 		{screen: "Processed: " + note + " (1 flashcards generated)"},
 	})
+	select {
+	case got := <-requestedModel:
+		if got != wantModel {
+			t.Errorf("requested model = %q, want %q", got, wantModel)
+		}
+	default:
+		t.Fatal("no model request observed")
+	}
+	database, err := store.NewStore(filepath.Join(dataDir, "flashcards.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(database.Close)
 	cards, err := database.GetAllFlashcards()
 	if err != nil {
 		t.Fatal(err)

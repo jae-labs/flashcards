@@ -66,10 +66,6 @@ func TestGenerateSkipsAlreadyProcessedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("FLASHCARDS_OLLAMA_URL", "http://localhost:11434/api/generate")
-	t.Setenv("FLASHCARDS_MODEL", "test-model")
-	previousModel := Model
-	Model = ""
-	t.Cleanup(func() { Model = previousModel })
 
 	flags := GenerateCmd.Flags()
 	previousPath, err := flags.GetString("path")
