@@ -326,7 +326,6 @@ func TestAdminModelHandleCreateView(t *testing.T) {
 	model := NewAdminModel(s, []store.Flashcard{})
 	model.view = adminCreate
 
-	// Test cancel
 	cancelMsg := tea.KeyMsg{Type: tea.KeyEsc}
 	newModel, _ := model.handleCreateView(cancelMsg)
 	updatedModel := newModel.(*AdminModel)
@@ -377,7 +376,6 @@ func TestAdminModelHandleEditView(t *testing.T) {
 	model.view = adminEdit
 	model.selected = 0
 
-	// Test cancel
 	cancelMsg := tea.KeyMsg{Type: tea.KeyEsc}
 	newModel, _ := model.handleEditView(cancelMsg)
 	updatedModel := newModel.(*AdminModel)
@@ -448,7 +446,6 @@ func TestAdminModelHandleDeleteConfirm(t *testing.T) {
 	model.view = adminConfirmDelete
 	model.selected = 0
 
-	// Test cancel
 	cancelMsg := tea.KeyMsg{Type: tea.KeyEsc}
 	newModel, _ := model.handleDeleteConfirm(cancelMsg)
 	updatedModel := newModel.(*AdminModel)
@@ -511,7 +508,6 @@ func TestAdminModelHandleBulkResetConfirm(t *testing.T) {
 	model := NewAdminModel(s, flashcards)
 	model.view = adminConfirmBulkReset
 
-	// Test cancel
 	cancelMsg := tea.KeyMsg{Type: tea.KeyEsc}
 	newModel, _ := model.handleBulkResetConfirm(cancelMsg)
 	updatedModel := newModel.(*AdminModel)
