@@ -57,6 +57,10 @@ func TestStatusMessage_Render(t *testing.T) {
 					t.Errorf("Render() = %q, want it to contain %q", result, tt.contains)
 				}
 			}
+
+			if tt.error != "" && tt.success != "" && strings.Contains(result, tt.success) {
+				t.Errorf("Render() = %q, want no success message while an error is displayed", result)
+			}
 		})
 	}
 }
