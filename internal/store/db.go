@@ -4,13 +4,16 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"math"
+	"time"
 
 	_ "github.com/mattn/go-sqlite3"
 )
 
 // Store manages the database connection and operations for flashcards
 type Store struct {
-	DB *sql.DB // SQLite database connection
+	DB  *sql.DB // SQLite database connection
+	now func() time.Time
 }
 
 // NewStore creates a new Store instance with the specified database file
@@ -20,6 +23,13 @@ func NewStore(dbName string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	opened := false
+	defer func() {
+		if !opened {
+			_ = db.Close()
+		}
+	}()
 
 	// Configure connection pool for better performance
 	db.SetMaxOpenConns(25)
@@ -33,11 +43,16 @@ func NewStore(dbName string) (*Store, error) {
 			  answer TEXT NOT NULL,
 			  revisitin INTEGER DEFAULT 0,
 			  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-			  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+			  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+			  review_due_at INTEGER
 		  );`
 	_, err = db.Exec(createTable)
 	if err != nil {
 		return nil, err
+	}
+
+	if err := ensureReviewDueColumn(db); err != nil {
+		return nil, fmt.Errorf("failed to add review due column: %w", err)
 	}
 
 	// Create indexes for frequently queried columns to improve performance
@@ -45,6 +60,7 @@ func NewStore(dbName string) (*Store, error) {
 		`CREATE INDEX IF NOT EXISTS idx_flashcards_revisitin ON flashcards(revisitin)`,
 		`CREATE INDEX IF NOT EXISTS idx_flashcards_file ON flashcards(file)`,
 		`CREATE INDEX IF NOT EXISTS idx_flashcards_file_revisitin ON flashcards(file, revisitin)`,
+		`CREATE INDEX IF NOT EXISTS idx_flashcards_review_due_at ON flashcards(review_due_at)`,
 	}
 	for _, idx := range indexes {
 		if _, err := db.Exec(idx); err != nil {
@@ -52,7 +68,48 @@ func NewStore(dbName string) (*Store, error) {
 		}
 	}
 
-	return &Store{DB: db}, nil
+	opened = true
+	return &Store{DB: db, now: time.Now}, nil
+}
+
+// Add a nullable timestamp without inferring deadlines from legacy rows.
+func ensureReviewDueColumn(db *sql.DB) error {
+	const hasColumn = "SELECT EXISTS(SELECT 1 FROM pragma_table_info('flashcards') WHERE name = 'review_due_at')"
+	var exists bool
+	if err := db.QueryRow(hasColumn).Scan(&exists); err != nil || exists {
+		return err
+	}
+	if _, err := db.Exec("ALTER TABLE flashcards ADD COLUMN review_due_at INTEGER"); err != nil {
+		// Another process may have opened and migrated the database first.
+		if checkErr := db.QueryRow(hasColumn).Scan(&exists); checkErr != nil || !exists {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) reviewTime() int64 {
+	if s.now == nil {
+		return time.Now().Unix()
+	}
+	return s.now().Unix()
+}
+
+func (s *Store) reviewDueAt(days int) sql.NullInt64 {
+	if days <= 0 {
+		return sql.NullInt64{}
+	}
+	const secondsPerDay = 24 * 60 * 60
+	now := s.reviewTime()
+	// Oversized intervals must not wrap and make the card immediately due.
+	if int64(days) > math.MaxInt64/secondsPerDay {
+		return sql.NullInt64{Int64: math.MaxInt64, Valid: true}
+	}
+	delta := int64(days) * secondsPerDay
+	if now > math.MaxInt64-delta {
+		return sql.NullInt64{Int64: math.MaxInt64, Valid: true}
+	}
+	return sql.NullInt64{Int64: now + delta, Valid: true}
 }
 
 // GetFlashcardsForReview returns all flashcards that are due for review
@@ -60,9 +117,9 @@ func NewStore(dbName string) (*Store, error) {
 func (s *Store) GetFlashcardsForReview() ([]Flashcard, error) {
 	query := `SELECT id, file, question, answer, revisitin 
 			  FROM flashcards 
-			  WHERE revisitin <= 0 
+			  WHERE (revisitin <= 0 OR review_due_at <= ?)
 			  ORDER BY id ASC`
-	rows, err := s.DB.Query(query)
+	rows, err := s.DB.Query(query, s.reviewTime())
 	if err != nil {
 		return nil, fmt.Errorf("failed to query flashcards for review: %w", err)
 	}
@@ -107,13 +164,13 @@ func (s *Store) GetFlashcardsForReviewByFiles(files []string) ([]Flashcard, erro
 	// #nosec G201 -- This is safe: we're only using fmt.Sprintf to build placeholders (?), not user data
 	query := fmt.Sprintf(`SELECT id, file, question, answer, revisitin 
 			  FROM flashcards 
-			  WHERE revisitin <= 0 AND file IN (%s)
+			  WHERE (revisitin <= 0 OR review_due_at <= ?) AND file IN (%s)
 			  ORDER BY id ASC`, placeholders)
 
-	// Convert files to []interface{} for Query
-	args := make([]interface{}, len(files))
-	for i, f := range files {
-		args[i] = f
+	args := make([]any, 0, len(files)+1)
+	args = append(args, s.reviewTime())
+	for _, file := range files {
+		args = append(args, file)
 	}
 
 	rows, err := s.DB.Query(query, args...)
@@ -200,13 +257,15 @@ func (s *Store) DeleteFlashcard(id int) error {
 
 // UpdateFlashcardFull updates all editable fields of a flashcard
 func (s *Store) UpdateFlashcardFull(fc Flashcard) error {
-	_, err := s.DB.Exec("UPDATE flashcards SET file=?, question=?, answer=?, revisitin=? WHERE id=?", fc.File, fc.Question, fc.Answer, fc.RevisitIn, fc.ID)
+	_, err := s.DB.Exec(`UPDATE flashcards SET file=?, question=?, answer=?,
+		review_due_at=CASE WHEN revisitin IS ? THEN review_due_at ELSE ? END, revisitin=? WHERE id=?`,
+		fc.File, fc.Question, fc.Answer, fc.RevisitIn, s.reviewDueAt(fc.RevisitIn), fc.RevisitIn, fc.ID)
 	return err
 }
 
 // UpdateFlashcard updates a flashcard's revisitin date
 func (s *Store) UpdateFlashcard(fc Flashcard) error {
-	_, err := s.DB.Exec("UPDATE flashcards SET revisitin=? WHERE id=?", fc.RevisitIn, fc.ID)
+	_, err := s.DB.Exec("UPDATE flashcards SET revisitin=?, review_due_at=? WHERE id=?", fc.RevisitIn, s.reviewDueAt(fc.RevisitIn), fc.ID)
 	return err
 }
 
@@ -223,7 +282,8 @@ func (s *Store) IsFileProcessed(filePath string) (bool, error) {
 
 // InsertFlashcard inserts a new flashcard into the database
 func (s *Store) InsertFlashcard(fc Flashcard) error {
-	_, err := s.DB.Exec("INSERT INTO flashcards (file, question, answer, revisitin) VALUES (?, ?, ?, ?)", fc.File, fc.Question, fc.Answer, fc.RevisitIn)
+	_, err := s.DB.Exec("INSERT INTO flashcards (file, question, answer, revisitin, review_due_at) VALUES (?, ?, ?, ?, ?)",
+		fc.File, fc.Question, fc.Answer, fc.RevisitIn, s.reviewDueAt(fc.RevisitIn))
 	return err
 }
 

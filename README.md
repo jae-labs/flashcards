@@ -77,6 +77,10 @@ Designed for simplicity, privacy, and security. Runs entirely offline and stores
    flashcards
    ```
 
+New review schedules become due after the selected number of 24-hour days.
+For cards already scheduled by an older version, Flashcards preserves their existing interval but does not guess the original due date.
+In Admin Mode, set a card's interval to zero to make it due now, or give it a different interval to schedule it from today.
+
 That's it! No extra configuration needed. It will use the local Ollama API and store flashcards in a SQLite database.
 If Ollama's response is interrupted, no cards from that response are saved, so you can generate them again.
 

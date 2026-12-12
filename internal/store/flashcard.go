@@ -7,5 +7,5 @@ type Flashcard struct {
 	File      string // Source file path where the flashcard was generated from
 	Question  string // The question/text to be reviewed
 	Answer    string // The answer/explanation for the question
-	RevisitIn int    // Number of days until next review (<=0 means due for review)
+	RevisitIn int    // Selected review interval in days (<=0 means due immediately)
 }
