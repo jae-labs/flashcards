@@ -21,9 +21,10 @@ func TestReviewPersistsOnlyCompletedScheduleChoices(t *testing.T) {
 	database := useTestStore(t)
 	const selectedFile = "biology.md"
 	cards := []store.Flashcard{
-		{File: selectedFile, Question: "Which organ pumps blood?", Answer: "The heart."},
+		{File: selectedFile, Question: "What does this system do?", Answer: "Circulates blood."},
 		{File: selectedFile, Question: "How do plants make sugar?", Answer: "Photosynthesis."},
-		{File: "geography.md", Question: "Which ocean borders Chile?", Answer: "Pacific Ocean."},
+		// A different deck can legitimately reuse the same prompt.
+		{File: "geography.md", Question: "What does this system do?", Answer: "Maps the Earth."},
 		{File: selectedFile, Question: "What do mammals breathe?", Answer: "Oxygen.", RevisitIn: -2},
 	}
 	for _, card := range cards {
@@ -64,33 +65,42 @@ func TestReviewPersistsOnlyCompletedScheduleChoices(t *testing.T) {
 	}
 	// An abandoned schedule must not be written at all. The negative
 	// interval makes an accidental zero-day write observable.
-	wantDays := map[string]int{
-		cards[0].Question: 7,
-		cards[1].Question: 0,
-		cards[2].Question: 0,
-		cards[3].Question: cards[3].RevisitIn,
+	type cardKey struct{ file, question string }
+	wantDays := map[cardKey]int{
+		{cards[0].File, cards[0].Question}: 7,
+		{cards[1].File, cards[1].Question}: 0,
+		{cards[2].File, cards[2].Question}: 0,
+		{cards[3].File, cards[3].Question}: cards[3].RevisitIn,
 	}
+	var selectedID int
 	for _, card := range got {
-		want, ok := wantDays[card.Question]
+		key := cardKey{card.File, card.Question}
+		want, ok := wantDays[key]
 		if !ok {
-			t.Errorf("unexpected or duplicate card %q", card.Question)
+			t.Errorf("unexpected or duplicate card %q in %q", card.Question, card.File)
 			continue
 		}
 		if card.RevisitIn != want {
-			t.Errorf("%q revisit interval = %d, want %d", card.Question, card.RevisitIn, want)
+			t.Errorf("%q in %q: revisit interval = %d, want %d", card.Question, card.File, card.RevisitIn, want)
 		}
-		delete(wantDays, card.Question)
+		if card.File == selectedFile && card.Question == cards[0].Question {
+			selectedID = card.ID
+		}
+		delete(wantDays, key)
 	}
 	if len(wantDays) != 0 {
 		t.Errorf("expected cards missing: %v", wantDays)
 	}
+	if selectedID == 0 {
+		t.Fatal("scheduled card not found")
+	}
 
-	var writes int
-	if err := database.DB.QueryRow("SELECT COUNT(*) FROM review_write_log").Scan(&writes); err != nil {
+	var writes, writtenID int
+	if err := database.DB.QueryRow("SELECT COUNT(*), COALESCE(MAX(card_id), 0) FROM review_write_log").Scan(&writes, &writtenID); err != nil {
 		t.Fatal(err)
 	}
-	if writes != 1 {
-		t.Errorf("schedule writes = %d, want exactly one for the completed choice", writes)
+	if writes != 1 || writtenID != selectedID {
+		t.Errorf("schedule writes = %d, recorded card ID = %d; want one write for card ID %d", writes, writtenID, selectedID)
 	}
 }
 
