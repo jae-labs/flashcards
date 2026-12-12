@@ -90,3 +90,47 @@ func TestAdminSessionCreatesAndDeletesOnlyTheSelectedCard(t *testing.T) {
 		t.Fatalf("deleting the selected card must preserve the other card: %+v", got)
 	}
 }
+
+func TestAdminReloadReportsReadFailureAndCanRecover(t *testing.T) {
+	database, err := store.NewStore(filepath.Join(t.TempDir(), "cards.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(database.Close)
+	initial := store.Flashcard{File: "manual", Question: "Largest ocean?", Answer: "Pacific"}
+	if err := database.InsertFlashcard(initial); err != nil {
+		t.Fatal(err)
+	}
+	cards, err := database.GetAllFlashcards()
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := NewAdminModel(database, cards)
+	model.Update(tea.WindowSizeMsg{Width: 100, Height: 25})
+
+	if _, err := database.DB.Exec("ALTER TABLE flashcards RENAME TO unavailable_cards"); err != nil {
+		t.Fatal(err)
+	}
+	model.Update(runeKey('r'))
+	failed := model.View()
+	if !strings.Contains(failed, "no such table: flashcards") || strings.Contains(failed, "Table refreshed") {
+		t.Errorf("failed refresh must report the database error instead of success: %q", failed)
+	}
+	if !strings.Contains(failed, initial.Question) {
+		t.Fatal("failed refresh discarded the previous card")
+	}
+
+	if _, err := database.DB.Exec("ALTER TABLE unavailable_cards RENAME TO flashcards"); err != nil {
+		t.Fatal(err)
+	}
+	next := store.Flashcard{File: "manual", Question: "Smallest ocean?", Answer: "Arctic"}
+	if err := database.InsertFlashcard(next); err != nil {
+		t.Fatal(err)
+	}
+	model.Update(runeKey('r'))
+	recovered := model.View()
+	if !strings.Contains(recovered, "Table refreshed") || strings.Contains(recovered, "no such table") ||
+		!strings.Contains(recovered, initial.Question) || !strings.Contains(recovered, next.Question) {
+		t.Fatalf("recovered refresh should show success and both cards: %q", recovered)
+	}
+}
