@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"fmt"
 	"os"
 	"runtime/debug"
 
@@ -12,6 +13,7 @@ import (
 )
 
 var Store *store.Store
+var Model string
 
 var RootCmd = &cobra.Command{
 	Use:     "flashcards",
@@ -68,12 +70,13 @@ func buildVersion() string {
 
 func Execute() {
 	if err := RootCmd.Execute(); err != nil {
+		fmt.Println(err)
 		os.Exit(1)
 	}
 }
 
 func init() {
-	RootCmd.PersistentFlags().String("model", "llama3.1", "Ollama model to use for flashcard generation")
+	RootCmd.PersistentFlags().StringVar(&Model, "model", "llama3.1", "Ollama model to use for flashcard generation")
 	RootCmd.AddCommand(GenerateCmd)
 	RootCmd.AddCommand(ReviewCmd)
 	RootCmd.AddCommand(AdminCmd)

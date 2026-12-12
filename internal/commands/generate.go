@@ -58,7 +58,6 @@ func (m spinnerModel) View() string {
 
 var GenerateCmd = &cobra.Command{
 	Use:   "generate",
-	Args:  cobra.NoArgs,
 	Short: "Generate flashcards from markdown files",
 	Long: `Generate flashcards from markdown files using local Ollama AI models.
 	
@@ -80,9 +79,9 @@ Each flashcard is stored in the local SQLite database for review.`,
 
 		// Load configuration
 		cfg := config.LoadConfig()
-		model := cfg.OllamaModel
-		if flag := cmd.Flag("model"); flag != nil && flag.Changed && flag.Value.String() != "" {
-			model = flag.Value.String()
+		model := Model // Use command line flag if provided, otherwise default
+		if model == "" {
+			model = cfg.OllamaModel
 		}
 
 		// Validate Ollama URL
@@ -99,11 +98,6 @@ Each flashcard is stored in the local SQLite database for review.`,
 		if err != nil {
 			tui.PrintError("File error:", err)
 			os.Exit(1)
-		}
-
-		if len(files) == 0 {
-			tui.PrintInfo("No Markdown files found. Choose a .md or .markdown file, or a directory containing Markdown files.")
-			return
 		}
 
 		for _, f := range files {

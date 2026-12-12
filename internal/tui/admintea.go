@@ -233,9 +233,8 @@ func (m *AdminModel) handleListView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.view = adminConfirmBulkReset
 		return m, nil
 	case key.Matches(msg, m.keys.Reload):
-		if m.reload() {
-			m.status.SetSuccess("Table refreshed")
-		}
+		m.reload()
+		m.status.SetSuccess("Table refreshed")
 		return m, nil
 	case key.Matches(msg, m.keys.Help):
 		m.help.ShowAll = !m.help.ShowAll
@@ -409,16 +408,10 @@ func (m *AdminModel) View() string {
 
 // helpers
 func truncate(s string, n int) string {
-	if n <= 0 {
-		return ""
-	}
-	if lipgloss.Width(s) <= n {
+	if len(s) <= n {
 		return s
 	}
-	if n == 1 {
-		return "…"
-	}
-	return lipgloss.NewStyle().MaxWidth(n-1).Render(s) + "…"
+	return s[:n-1] + "…"
 }
 
 func (m *AdminModel) resetForm() {
@@ -514,11 +507,11 @@ func (m *AdminModel) deleteFlashcard() {
 	m.view = adminList
 }
 
-func (m *AdminModel) reload() bool {
+func (m *AdminModel) reload() {
 	list, err := m.storeRef.GetAllFlashcards()
 	if err != nil {
 		m.status.SetError(err.Error())
-		return false
+		return
 	}
 	m.flashcards = list
 
@@ -535,7 +528,6 @@ func (m *AdminModel) reload() bool {
 		m.selected = 0
 		m.table.SetCursor(0)
 	}
-	return true
 }
 
 // bulkResetRevisitIn resets RevisitIn to 0 for all flashcards

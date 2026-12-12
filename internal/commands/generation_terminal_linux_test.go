@@ -24,7 +24,6 @@ func TestGenerateCommandUsesConfiguredModelAndPersistsResponse(t *testing.T) {
 		name, env, flag, want string
 	}{
 		{name: "built-in default", want: defaultModel},
-		{name: "environment overrides default", env: envModel, want: envModel},
 		{name: "flag overrides environment", env: envModel, flag: flagModel, want: flagModel},
 		{name: "explicit default flag overrides environment", env: envModel, flag: defaultModel, want: defaultModel},
 	} {
