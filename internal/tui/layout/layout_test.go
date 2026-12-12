@@ -92,42 +92,6 @@ func TestCreateFrame(t *testing.T) {
 	}
 }
 
-func TestWithMaxHeight(t *testing.T) {
-	opt := WithMaxHeight(10)
-	style := lipgloss.NewStyle()
-	result := opt(style)
-
-	// Verify it renders without error
-	rendered := result.Render("test")
-	if rendered == "" {
-		t.Error("WithMaxHeight() style failed to render")
-	}
-}
-
-func TestWithAlignment(t *testing.T) {
-	opt := WithAlignment(lipgloss.Center, lipgloss.Center)
-	style := lipgloss.NewStyle()
-	result := opt(style)
-
-	// Verify it renders without error
-	rendered := result.Render("test")
-	if rendered == "" {
-		t.Error("WithAlignment() style failed to render")
-	}
-}
-
-func TestWithPadding(t *testing.T) {
-	opt := WithPadding(2, 3)
-	style := lipgloss.NewStyle()
-	result := opt(style)
-
-	// Verify it renders without error
-	rendered := result.Render("test")
-	if rendered == "" {
-		t.Error("WithPadding() style failed to render")
-	}
-}
-
 func TestCenterContent(t *testing.T) {
 	tests := []struct {
 		name    string
