@@ -189,6 +189,9 @@ func (s *Store) GetAllFlashcards() ([]Flashcard, error) {
 		}
 		flashcards = append(flashcards, fc)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating all flashcards: %w", err)
+	}
 	return flashcards, nil
 }
 
