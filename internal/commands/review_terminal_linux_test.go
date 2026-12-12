@@ -17,14 +17,14 @@ const (
 	testChooseAllKeys = " \r"
 )
 
-func TestReviewPersistsOnlyScheduledCards(t *testing.T) {
+func TestReviewPersistsOnlyCompletedScheduleChoices(t *testing.T) {
 	database := useTestStore(t)
 	const selectedFile = "biology.md"
 	cards := []store.Flashcard{
 		{File: selectedFile, Question: "Which organ pumps blood?", Answer: "The heart."},
 		{File: selectedFile, Question: "How do plants make sugar?", Answer: "Photosynthesis."},
 		{File: "geography.md", Question: "Which ocean borders Chile?", Answer: "Pacific Ocean."},
-		{File: selectedFile, Question: "What do mammals breathe?", Answer: "Oxygen."},
+		{File: selectedFile, Question: "What do mammals breathe?", Answer: "Oxygen.", RevisitIn: -2},
 	}
 	for _, card := range cards {
 		if err := database.InsertFlashcard(card); err != nil {
@@ -39,7 +39,9 @@ func TestReviewPersistsOnlyScheduledCards(t *testing.T) {
 		{screen: testRevisitScreen, keys: "7"},
 		{screen: cards[1].Question, keys: "\r"},
 		{screen: cards[1].Answer, keys: "i"},
-		{screen: cards[3].Question, keys: "q"},
+		{screen: cards[3].Question, keys: "\r"},
+		{screen: cards[3].Answer, keys: "c"},
+		{screen: testRevisitScreen, keys: "q"},
 		{screen: "revisitin=7"},
 	})
 
@@ -50,14 +52,27 @@ func TestReviewPersistsOnlyScheduledCards(t *testing.T) {
 	if len(got) != len(cards) {
 		t.Fatalf("got %d cards, want %d", len(got), len(cards))
 	}
+	// An abandoned schedule must not be written at all. The negative
+	// interval makes an accidental zero-day write observable.
+	wantDays := map[string]int{
+		cards[0].Question: 7,
+		cards[1].Question: 0,
+		cards[2].Question: 0,
+		cards[3].Question: cards[3].RevisitIn,
+	}
 	for _, card := range got {
-		wantDays := 0
-		if card.Question == cards[0].Question {
-			wantDays = 7
+		want, ok := wantDays[card.Question]
+		if !ok {
+			t.Errorf("unexpected or duplicate card %q", card.Question)
+			continue
 		}
-		if card.RevisitIn != wantDays {
-			t.Errorf("%q revisit interval = %d, want %d", card.Question, card.RevisitIn, wantDays)
+		if card.RevisitIn != want {
+			t.Errorf("%q revisit interval = %d, want %d", card.Question, card.RevisitIn, want)
 		}
+		delete(wantDays, card.Question)
+	}
+	if len(wantDays) != 0 {
+		t.Errorf("expected cards missing: %v", wantDays)
 	}
 }
 
