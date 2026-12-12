@@ -19,7 +19,6 @@ Flashcards is a Go CLI that generates and reviews local flashcards with Ollama, 
 - prefer small diffs
 - preserve package boundaries
 - keep imports on module path `github.com/jae-labs/flashcards/...`
-- Keep tests aligned with behavior changes. Add tests for new behavior, update tests when behavior changes, and remove tests for deleted behavior while keeping coverage for behavior that remains. Use synthetic fixtures, assert observable outcomes, and run the relevant tests before submitting changes.
 - every time code changes, scan and update affected docs and CI workflows in the same change
 - do not mix unrelated cleanup into feature work
 - all code changes must go through a pull request with passing CI checks; merge only after CI passes
@@ -28,7 +27,6 @@ Flashcards is a Go CLI that generates and reviews local flashcards with Ollama, 
 
 ```bash
 make fmt
-make test
 make lint
 ```
 
@@ -47,6 +45,12 @@ lefthook run pre-commit
 - prefer updating existing patterns over adding parallel abstractions
 - flag lint/test debt you did not introduce
 - if a command fails, report exact failure and next fix path
+
+## Testing
+
+Follow the [JAE Labs testing guidelines](https://github.com/jae-labs/.github/blob/main/AGENTS.md#testing).
+
+- Run `make test` for race-enabled Go tests and coverage.
 
 ## Engineering Principles & Org Standards
 
