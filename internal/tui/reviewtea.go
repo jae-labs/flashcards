@@ -162,11 +162,7 @@ func (m *ReviewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if percent > 1.0 {
 				percent = 1.0
 			}
-			// The frame callback retains SetPercent's receiver. Give it a
-			// snapshot so a later tick or card cannot change its identity.
-			frameProgress := m.progress
-			cmd = frameProgress.SetPercent(percent)
-			m.progress = frameProgress
+			cmd = m.progress.SetPercent(percent)
 			cmds = append(cmds, cmd)
 		}
 		m.timer, cmd = m.timer.Update(msg)
@@ -231,9 +227,6 @@ func (m *ReviewModel) View() string {
 	// Create frame using layout helper
 	frame := layout.CreateFrame(width,
 		layout.WithAlignment(lipgloss.Center, lipgloss.Center))
-	if width > 0 {
-		frame = frame.Width(max(1, width-frame.GetHorizontalBorderSize()))
-	}
 
 	// Count correct and incorrect answers
 	correctCount := 0
@@ -250,7 +243,7 @@ func (m *ReviewModel) View() string {
 	}
 
 	// Bottom bar: ✅ left, current/total center, ❌ right
-	bottomBar := layout.CreateBottomBar(frame.GetWidth(),
+	bottomBar := layout.CreateBottomBar(width,
 		fmt.Sprintf("✅ %d", correctCount),
 		fmt.Sprintf("%d/%d", current, total),
 		fmt.Sprintf("❌ %d", incorrectCount))
@@ -261,11 +254,7 @@ func (m *ReviewModel) View() string {
 	switch m.view {
 	case viewQuestion:
 		// Animated progress bar for countdown
-		countdown := m.progress
-		if width > 0 {
-			countdown.Width = min(countdown.Width, max(1, frame.GetWidth()-frame.GetHorizontalPadding()))
-		}
-		progressBar := countdown.View()
+		progressBar := m.progress.View()
 		content = fmt.Sprintf("%s\n\n%s\n\n%s\n\n%s", theme.QuestionStyle.Render("Question:"), m.flashcards[m.current].Question, progressBar, bottomBar)
 	case viewAnswer:
 		content = fmt.Sprintf("%s\n\n%s\n\n%s\n%s", theme.AnswerStyle.Render("Answer:"), m.flashcards[m.current].Answer, theme.InfoStyle.Render("Was your answer correct? [c]orrect / [i]ncorrect\n"), bottomBar)

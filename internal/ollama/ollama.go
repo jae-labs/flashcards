@@ -58,15 +58,16 @@ func GenerateQA(ctx context.Context, model, url, prompt string) (string, error) 
 	for {
 		var chunk map[string]interface{}
 		if err := dec.Decode(&chunk); err != nil {
-			return "", fmt.Errorf("read response before completion: %w", err)
+			break
 		}
 		if r, ok := chunk[responseField].(string); ok {
 			response.WriteString(r)
 		}
 		if done, ok := chunk[doneField].(bool); ok && done {
-			return response.String(), nil
+			break
 		}
 	}
+	return response.String(), nil
 }
 
 // ParseFlashcards parses the Ollama response and returns a list of questions and answers

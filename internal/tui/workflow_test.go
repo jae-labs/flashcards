@@ -127,13 +127,13 @@ func TestAdminReportsClosedDatabaseWithoutClaimingSuccess(t *testing.T) {
 
 func TestFileSelectorShowsSelectedFilesAndScrollsLongPaths(t *testing.T) {
 	longPath := strings.Repeat("nested/", 10) + "final-file.md"
-	files := []string{"a.md", "b.md", "c.md", "d.md", "e.md", "f.md", "g.md", "h.md", "i.md", longPath}
+	files := []string{"a.md", "b.md", "c.md", "d.md", "e.md", "f.md", longPath}
 	model := NewFileSelectorModel(files)
-	model.Update(tea.WindowSizeMsg{Width: 33, Height: 13})
+	model.Update(tea.WindowSizeMsg{Width: 29, Height: 21})
 	model.Update(tea.KeyMsg{Type: tea.KeySpace})
 
 	view := model.View()
-	for _, want := range []string{"☑", "Selected: 10 file(s)", "Showing 1-6 of 11 files"} {
+	for _, want := range []string{"☑", "Selected: 7 file(s)", "Showing 1-6 of 8 files"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("initial selection missing %q:\n%s", want, view)
 		}
@@ -142,7 +142,7 @@ func TestFileSelectorShowsSelectedFilesAndScrollsLongPaths(t *testing.T) {
 		model.Update(tea.KeyMsg{Type: tea.KeyDown})
 	}
 	view = model.View()
-	if !strings.Contains(view, "Showing 6-11 of 11 files") ||
+	if !strings.Contains(view, "Showing 3-8 of 8 files") ||
 		!strings.Contains(view, "final-file.md") || !strings.Contains(view, "...") ||
 		strings.Contains(view, longPath) {
 		t.Errorf("expected the last selected file to scroll into view with a shortened path:\n%s", view)

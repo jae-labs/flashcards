@@ -78,9 +78,6 @@ Designed for simplicity, privacy, and security. Runs entirely offline and stores
    ```
 
 That's it! No extra configuration needed. It will use the local Ollama API and store flashcards in a SQLite database.
-Use `--path` to choose generation input; `review` and `admin` take their input interactively. These commands do not accept positional arguments.
-Generation reads `.md` and `.markdown` files. If the chosen path contains neither, the command reports that there is nothing to generate.
-If Ollama's response is interrupted, no cards from that response are saved, so you can generate them again.
 
 ## Development
 
@@ -165,8 +162,7 @@ Use `ollama pull <model>` to update or change models.
 
 ### How do I change the default Ollama model?
 
-Set `FLASHCARDS_MODEL` to change the default Ollama model. Use `--model` to override it for one run.
-If neither is set, Flashcards uses `llama3.1`.
+You can use the `--model` flag to specify the Ollama model for flashcard generation.
 
 ## Screenshots
 
