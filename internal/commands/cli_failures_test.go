@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,6 +28,10 @@ const runExitTest = "FLASHCARDS_TEST_RUN_CLI"
 
 func TestCLIExitStatus(t *testing.T) {
 	if os.Getenv(runExitTest) == "1" {
+		http.DefaultTransport = syntheticGenerationTransport(func(*http.Request) (*http.Response, error) {
+			t.Error("argument validation and empty input must not contact a model")
+			return nil, errors.New("unexpected model request")
+		})
 		for i, arg := range os.Args {
 			if arg == testArgSeparator {
 				RootCmd.SetArgs(os.Args[i+1:])
@@ -47,6 +52,15 @@ func TestCLIExitStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	validDataDir := filepath.Join(workDir, "valid")
+	noMarkdownDir := filepath.Join(workDir, "no-markdown")
+	if err := os.Mkdir(noMarkdownDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	plainText := filepath.Join(noMarkdownDir, "draft.txt")
+	if err := os.WriteFile(plainText, []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	const noMarkdownMessage = "No Markdown files found. Choose a .md or .markdown file"
 
 	unreadableArchive := filepath.Join(workDir, "notes", "archive")
 	if err := os.MkdirAll(unreadableArchive, 0700); err != nil {
@@ -58,6 +72,7 @@ func TestCLIExitStatus(t *testing.T) {
 		name, dataDir, url, want string
 		args                     []string
 		additionalDiagnostic     string
+		wantSuccess              bool
 	}
 	tests := []cliCase{
 		{name: "unknown command", dataDir: validDataDir, args: []string{"unknown-command"}, want: "unknown command"},
@@ -66,6 +81,8 @@ func TestCLIExitStatus(t *testing.T) {
 		{name: "missing generation path", dataDir: validDataDir, args: []string{testGenerateCommand}, want: "Please provide a file or folder"},
 		{name: "generation path does not exist", dataDir: validDataDir, args: []string{testGenerateCommand, testPathFlag, filepath.Join(workDir, "absent.md")}, want: "Invalid file path"},
 		{name: "invalid Ollama target", dataDir: validDataDir, args: []string{testGenerateCommand, testPathFlag, workDir}, url: "http://%", want: "Invalid Ollama URL"},
+		{name: "directory has no Markdown files", dataDir: validDataDir, args: []string{testGenerateCommand, testPathFlag, noMarkdownDir}, want: noMarkdownMessage, wantSuccess: true},
+		{name: "explicit file is not Markdown", dataDir: validDataDir, args: []string{testGenerateCommand, testPathFlag, plainText}, want: noMarkdownMessage, wantSuccess: true},
 	}
 	if _, err := os.ReadDir(unreadableArchive); errors.Is(err, fs.ErrPermission) {
 		tests = append(tests, cliCase{
@@ -91,9 +108,15 @@ func TestCLIExitStatus(t *testing.T) {
 			cli := exec.CommandContext(ctx, executable, args...)
 			cli.Env = append(os.Environ(), runExitTest+"=1", "FLASHCARDS_DATA_DIR="+tc.dataDir, "FLASHCARDS_OLLAMA_URL="+tc.url)
 			output, err := cli.CombinedOutput()
-			var exitErr *exec.ExitError
-			if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
-				t.Fatalf("got process error %v and output %q; want exit 1", err, output)
+			if tc.wantSuccess {
+				if err != nil {
+					t.Fatalf("got process error %v and output %q; want exit 0", err, output)
+				}
+			} else {
+				var exitErr *exec.ExitError
+				if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
+					t.Fatalf("got process error %v and output %q; want exit 1", err, output)
+				}
 			}
 			for _, diagnostic := range []string{tc.want, tc.additionalDiagnostic} {
 				if !strings.Contains(string(output), diagnostic) {

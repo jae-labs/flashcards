@@ -78,6 +78,7 @@ Designed for simplicity, privacy, and security. Runs entirely offline and stores
    ```
 
 That's it! No extra configuration needed. It will use the local Ollama API and store flashcards in a SQLite database.
+Generation reads `.md` and `.markdown` files. If the chosen path contains neither, the command reports that there is nothing to generate.
 If Ollama's response is interrupted, no cards from that response are saved, so you can generate them again.
 
 ## Development
