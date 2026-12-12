@@ -45,6 +45,11 @@ func TestGenerationReportsResultAndPersistsCards(t *testing.T) {
 			want:     "No flashcards inserted for: planets.md",
 		},
 		{
+			name: "interrupted model response does not mark the note processed", status: http.StatusOK,
+			response: `{"response":"Q: Which planet is red?\nA: Mars.","done":false}`,
+			want:     "Ollama error: read response before completion: EOF",
+		},
+		{
 			name: "model error reaches the terminal", status: http.StatusServiceUnavailable,
 			want: "Ollama error: unexpected status code: 503",
 		},
@@ -89,6 +94,13 @@ func TestGenerationReportsResultAndPersistsCards(t *testing.T) {
 			}
 			if !slices.Equal(cards, tc.wantCards) {
 				t.Errorf("got %#v, want %#v", cards, tc.wantCards)
+			}
+			processed, err := database.IsFileProcessed(note)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := len(tc.wantCards) > 0; processed != want {
+				t.Errorf("note processed = %v, want %v", processed, want)
 			}
 		})
 	}

@@ -157,22 +157,22 @@ func TestGenerateQAErrorCases(t *testing.T) {
 	tests := []struct {
 		name    string
 		handler http.HandlerFunc
-		wantErr bool
+		wantErr string
 	}{
 		{
 			name: "server error",
 			handler: func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(http.StatusInternalServerError)
 			},
-			wantErr: true,
+			wantErr: "unexpected status code: 500",
 		},
 		{
-			name: "invalid JSON response",
+			name: "malformed chunk after a valid answer",
 			handler: func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(http.StatusOK)
-				_, _ = w.Write([]byte("invalid json"))
+				_, _ = w.Write([]byte(`{"response":"Q: What is Go?\nA: A language.","done":false}` + "\ninvalid json"))
 			},
-			wantErr: false, // Should handle gracefully
+			wantErr: "read response before completion: invalid character",
 		},
 		{
 			name: "empty response",
@@ -180,7 +180,7 @@ func TestGenerateQAErrorCases(t *testing.T) {
 				w.WriteHeader(http.StatusOK)
 				_, _ = w.Write([]byte(""))
 			},
-			wantErr: false, // Should return empty string
+			wantErr: "read response before completion: EOF",
 		},
 	}
 
@@ -192,11 +192,11 @@ func TestGenerateQAErrorCases(t *testing.T) {
 			ctx := context.Background()
 			result, err := GenerateQA(ctx, "test-model", server.URL, "test prompt")
 
-			if (err != nil) != tt.wantErr {
-				t.Errorf("GenerateQA() error = %v, wantErr %v", err, tt.wantErr)
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("GenerateQA() error = %v, want %q", err, tt.wantErr)
 			}
-			if !tt.wantErr && result == "" && tt.name != "empty response" {
-				t.Logf("GenerateQA() returned empty result for %s", tt.name)
+			if result != "" {
+				t.Errorf("GenerateQA() returned partial response %q on failure", result)
 			}
 		})
 	}
