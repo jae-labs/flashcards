@@ -409,10 +409,16 @@ func (m *AdminModel) View() string {
 
 // helpers
 func truncate(s string, n int) string {
-	if len(s) <= n {
+	if n <= 0 {
+		return ""
+	}
+	if lipgloss.Width(s) <= n {
 		return s
 	}
-	return s[:n-1] + "…"
+	if n == 1 {
+		return "…"
+	}
+	return lipgloss.NewStyle().MaxWidth(n-1).Render(s) + "…"
 }
 
 func (m *AdminModel) resetForm() {
