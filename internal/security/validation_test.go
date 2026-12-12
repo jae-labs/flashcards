@@ -3,6 +3,7 @@ package security
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -203,5 +204,12 @@ func TestSanitizeInput(t *testing.T) {
 				t.Errorf("SanitizeInput() = %q, expected %q", result, tt.expected)
 			}
 		})
+	}
+}
+
+func TestValidateURLReportsMalformedEndpoint(t *testing.T) {
+	err := ValidateURL("http://localhost:port/api/generate")
+	if err == nil || !strings.Contains(err.Error(), "invalid URL format:") {
+		t.Fatalf("want an invalid URL format diagnostic for a nonnumeric port, got %v", err)
 	}
 }
