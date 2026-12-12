@@ -70,3 +70,24 @@ func TestReadRejectsFractionalReviewInterval(t *testing.T) {
 		})
 	}
 }
+
+func TestListCardsRejectsPartialResultsWhenSQLiteIterationFails(t *testing.T) {
+	database := setupTestDB(t)
+	t.Cleanup(database.Close)
+	// The first row is readable, but SQLite cannot evaluate the second
+	// row's answer. This fails during iteration, not when scanning values.
+	if _, err := database.DB.Exec(`INSERT INTO flashcards (file, question, answer, revisitin)
+		VALUES ('fixture.md', 'First', 'Readable', 0), ('fixture.md', 'Second', 'Invalid', 1);
+		ALTER TABLE flashcards RENAME TO fixture_cards;
+		CREATE VIEW flashcards AS
+			SELECT id, file, question, revisitin,
+			       CASE WHEN revisitin = 1 THEN abs(-9223372036854775808) ELSE answer END AS answer
+			FROM fixture_cards;`); err != nil {
+		t.Fatal(err)
+	}
+
+	cards, err := database.GetAllFlashcards()
+	if cards != nil || err == nil || !strings.Contains(err.Error(), "integer overflow") {
+		t.Fatalf("GetAllFlashcards() = (%#v, %v); want no partial cards and the SQLite error", cards, err)
+	}
+}
