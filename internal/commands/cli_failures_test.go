@@ -61,6 +61,7 @@ func TestCLIExitStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	const noMarkdownMessage = "No Markdown files found. Choose a .md or .markdown file"
+	const unexpectedArg = "extra"
 
 	unreadableArchive := filepath.Join(workDir, "notes", "archive")
 	if err := os.MkdirAll(unreadableArchive, 0700); err != nil {
@@ -73,9 +74,30 @@ func TestCLIExitStatus(t *testing.T) {
 		args                     []string
 		additionalDiagnostic     string
 		wantSuccess              bool
+		wantNoData               bool
 	}
 	tests := []cliCase{
 		{name: "unknown command", dataDir: validDataDir, args: []string{"unknown-command"}, want: "unknown command"},
+		{
+			name: "generation rejects extra positional arguments", dataDir: filepath.Join(workDir, "extra-generate"),
+			args: []string{testGenerateCommand, testPathFlag, plainText, unexpectedArg},
+			want: `unknown command "extra" for "flashcards generate"`, wantNoData: true,
+		},
+		{
+			name: "review rejects extra positional arguments", dataDir: filepath.Join(workDir, "extra-review"),
+			args: []string{testReviewCommand, unexpectedArg},
+			want: `unknown command "extra" for "flashcards review"`, wantNoData: true,
+		},
+		{
+			name: "admin rejects extra positional arguments", dataDir: filepath.Join(workDir, "extra-admin"),
+			args: []string{testAdminCommand, unexpectedArg},
+			want: `unknown command "extra" for "flashcards admin"`, wantNoData: true,
+		},
+		{
+			name: "generation help remains local", dataDir: filepath.Join(workDir, "local-help"),
+			args: []string{testGenerateCommand, "--help"}, want: testPathFlag,
+			additionalDiagnostic: "--model", wantSuccess: true, wantNoData: true,
+		},
 		{name: "data directory blocked", dataDir: blocker, args: []string{testReviewCommand}, want: "Could not create data directory"},
 		{name: "database path is a directory", dataDir: dataDir, args: []string{testReviewCommand}, want: "Database initialization failed"},
 		{name: "missing generation path", dataDir: validDataDir, args: []string{testGenerateCommand}, want: "Please provide a file or folder"},
@@ -108,6 +130,11 @@ func TestCLIExitStatus(t *testing.T) {
 			cli := exec.CommandContext(ctx, executable, args...)
 			cli.Env = append(os.Environ(), runExitTest+"=1", "FLASHCARDS_DATA_DIR="+tc.dataDir, "FLASHCARDS_OLLAMA_URL="+tc.url)
 			output, err := cli.CombinedOutput()
+			if tc.wantNoData {
+				if _, statErr := os.Stat(tc.dataDir); !errors.Is(statErr, fs.ErrNotExist) {
+					t.Errorf("argument handling unexpectedly initialized data: stat error = %v", statErr)
+				}
+			}
 			if tc.wantSuccess {
 				if err != nil {
 					t.Fatalf("got process error %v and output %q; want exit 0", err, output)

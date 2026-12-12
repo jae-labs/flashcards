@@ -58,6 +58,7 @@ func (m spinnerModel) View() string {
 
 var GenerateCmd = &cobra.Command{
 	Use:   "generate",
+	Args:  cobra.NoArgs,
 	Short: "Generate flashcards from markdown files",
 	Long: `Generate flashcards from markdown files using local Ollama AI models.
 	

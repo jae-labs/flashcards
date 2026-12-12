@@ -11,6 +11,7 @@ import (
 
 var AdminCmd = &cobra.Command{
 	Use:   "admin",
+	Args:  cobra.NoArgs,
 	Short: "Flashcards database management",
 	Run: func(cmd *cobra.Command, args []string) {
 		// Store is initialized in RootCmd PersistentPreRun
