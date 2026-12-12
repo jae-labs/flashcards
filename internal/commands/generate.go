@@ -100,6 +100,11 @@ Each flashcard is stored in the local SQLite database for review.`,
 			os.Exit(1)
 		}
 
+		if len(files) == 0 {
+			tui.PrintInfo("No Markdown files found. Choose a .md or .markdown file, or a directory containing Markdown files.")
+			return
+		}
+
 		for _, f := range files {
 			absPath, _ := filepath.Abs(f)
 			processed, err := Store.IsFileProcessed(absPath)
