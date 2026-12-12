@@ -174,7 +174,7 @@ func TestSpinnerModelView(t *testing.T) {
 	// Test view when done
 	sm.done = true
 	view = sm.View()
-	if view != "test message" {
-		t.Errorf("View() should return the message when done, got: %s", view)
+	if view != "" {
+		t.Errorf("View() should clear the spinner when done, got: %s", view)
 	}
 }

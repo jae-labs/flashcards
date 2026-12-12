@@ -81,6 +81,7 @@ func TestReviewHandlesSelectionWithoutDueCards(t *testing.T) {
 type terminalStep struct {
 	screen string
 	keys   string
+	shown  chan<- struct{}
 }
 
 // Bubble Tea needs a terminal even when the caller provides stdin. Drive the
@@ -142,6 +143,9 @@ func driveTerminal(master *os.File, steps []terminalStep) error {
 			}
 		}
 		_, pending, _ = strings.Cut(pending, step.screen)
+		if step.shown != nil {
+			close(step.shown)
+		}
 		if step.keys != "" {
 			if _, err := master.WriteString(step.keys); err != nil {
 				return fmt.Errorf("sending keys after %q: %w", step.screen, err)
