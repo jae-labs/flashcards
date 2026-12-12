@@ -110,24 +110,60 @@ func (m *FileSelectorModel) View() string {
 
 	var s strings.Builder
 
-	// Title - centered with padding
-	titleWithPadding := lipgloss.NewStyle().
+	// Budget rows for the list before spending space on decorative padding.
+	frame := layout.CreateFrame(width,
+		layout.WithAlignment(lipgloss.Left, lipgloss.Top),
+		layout.WithPadding(0, 2))
+	if width > 0 {
+		frame = frame.Width(max(1, width-frame.GetHorizontalBorderSize()))
+	}
+	innerWidth := max(1, frame.GetWidth()-frame.GetHorizontalPadding())
+	titleStyle := lipgloss.NewStyle().
 		Bold(true).
 		Foreground(lipgloss.Color(theme.ColorPrimary)).
-		Padding(1, 0)
-	title := titleWithPadding.Render("Welcome 👋 please select file(s) to get started!")
-	centeredTitle := lipgloss.NewStyle().Width(width).Align(lipgloss.Center).Render(title)
-	s.WriteString(centeredTitle)
-	s.WriteString("\n")
+		Width(innerWidth).
+		Align(lipgloss.Center)
+	const titleText = "Welcome 👋 please select file(s) to get started!"
+	title := titleStyle.Render(titleText)
+	help := theme.InfoStyle.Render("↑/↓: Navigate • Space: Toggle • Enter: Confirm • q: Quit")
 
-	// Calculate visible area - need to account for title, help, and selected count
-	maxVisible := 15 // Fixed reasonable number of visible items
-	if m.height > 20 {
-		maxVisible = m.height - 15 // Adjust based on screen size
+	selectedStatus := ""
+	if selectedCount := len(m.getSelectedFiles()); selectedCount > 0 {
+		selectedStatus = theme.SuccessStyle.Width(innerWidth).Render(fmt.Sprintf("Selected: %d file(s)", selectedCount))
 	}
-	if maxVisible < 5 {
-		maxVisible = 5
+	scrollStatus := func(first, last int) string {
+		return theme.InfoStyle.Width(innerWidth).Render(fmt.Sprintf("(Showing %d-%d of %d files)", first, last, len(m.files)))
 	}
+
+	maxVisible := 15 // Bootstrap before Bubble Tea reports the window size.
+	statusGap := "\n"
+	if m.height > 0 {
+		available := m.height - lipgloss.Height(title) - frame.GetVerticalFrameSize() - lipgloss.Height(help)
+		if selectedStatus != "" {
+			available -= lipgloss.Height(selectedStatus)
+		}
+		if len(m.files) > available {
+			// Reserve the height of the longest possible indicator.
+			available -= lipgloss.Height(scrollStatus(len(m.files), len(m.files)))
+		}
+		maxVisible = max(1, available)
+		statusGap = ""
+		// Once every file fits, unused rows can restore the decorative spacing.
+		paddingHeight := 4 // Two title and two frame padding rows.
+		if selectedStatus != "" {
+			paddingHeight++
+		}
+		if available-len(m.files) >= paddingHeight {
+			statusGap = "\n"
+		}
+	}
+	if statusGap != "" {
+		frame = frame.Padding(1, 2)
+		title = titleStyle.Padding(1, 0).Render(titleText)
+	}
+
+	s.WriteString(title)
+	s.WriteString("\n")
 
 	// Calculate scroll offset
 	scrollOffset := 0
@@ -173,32 +209,19 @@ func (m *FileSelectorModel) View() string {
 		fmt.Fprintf(&s, "%s %s %s\n", cursor, checkbox, itemStyle.Render(displayFile))
 	}
 
-	// Show scroll indicator if needed
 	if len(m.files) > maxVisible {
-		s.WriteString(theme.InfoStyle.Render(fmt.Sprintf("\n(Showing %d-%d of %d files)",
-			scrollOffset+1,
-			min(scrollOffset+maxVisible, len(m.files)),
-			len(m.files))))
+		s.WriteString(statusGap)
+		s.WriteString(scrollStatus(scrollOffset+1, min(scrollOffset+maxVisible, len(m.files))))
+		s.WriteString("\n")
+	}
+	if selectedStatus != "" {
+		s.WriteString(statusGap)
+		s.WriteString(selectedStatus)
 		s.WriteString("\n")
 	}
 
-	// Count selected files
-	selectedCount := len(m.getSelectedFiles())
-	if selectedCount > 0 {
-		s.WriteString("\n")
-		s.WriteString(theme.SuccessStyle.Render(fmt.Sprintf("Selected: %d file(s)", selectedCount)))
-	}
-
-	// Create frame with border using layout helper
-	frame := layout.CreateFrame(width,
-		layout.WithAlignment(lipgloss.Left, lipgloss.Top),
-		layout.WithPadding(1, 2))
-
-	// Help text (outside the frame)
-	exitMsg := theme.InfoStyle.Render("↑/↓: Navigate • Space: Toggle • Enter: Confirm • q: Quit")
-
-	// Center everything on screen using layout helper
-	return layout.CenterContent(m.width, m.height, frame.Render(s.String())+"\n"+exitMsg)
+	content := strings.TrimSuffix(s.String(), "\n")
+	return layout.CenterContent(m.width, m.height, frame.Render(content)+"\n"+help)
 }
 
 // areAllFilesSelected checks if all files (excluding "All Files" option) are selected
