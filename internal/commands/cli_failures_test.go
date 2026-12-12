@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -47,16 +48,35 @@ func TestCLIExitStatus(t *testing.T) {
 	}
 	validDataDir := filepath.Join(workDir, "valid")
 
-	tests := []struct {
+	unreadableArchive := filepath.Join(workDir, "notes", "archive")
+	if err := os.MkdirAll(unreadableArchive, 0700); err != nil {
+		t.Fatal(err)
+	}
+	withholdPermission(t, unreadableArchive)
+
+	type cliCase struct {
 		name, dataDir, url, want string
 		args                     []string
-	}{
+		additionalDiagnostic     string
+	}
+	tests := []cliCase{
 		{name: "unknown command", dataDir: validDataDir, args: []string{"unknown-command"}, want: "unknown command"},
 		{name: "data directory blocked", dataDir: blocker, args: []string{testReviewCommand}, want: "Could not create data directory"},
 		{name: "database path is a directory", dataDir: dataDir, args: []string{testReviewCommand}, want: "Database initialization failed"},
 		{name: "missing generation path", dataDir: validDataDir, args: []string{testGenerateCommand}, want: "Please provide a file or folder"},
 		{name: "generation path does not exist", dataDir: validDataDir, args: []string{testGenerateCommand, testPathFlag, filepath.Join(workDir, "absent.md")}, want: "Invalid file path"},
 		{name: "invalid Ollama target", dataDir: validDataDir, args: []string{testGenerateCommand, testPathFlag, workDir}, url: "http://%", want: "Invalid Ollama URL"},
+	}
+	if _, err := os.ReadDir(unreadableArchive); errors.Is(err, fs.ErrPermission) {
+		tests = append(tests, cliCase{
+			name: "generation directory includes an unreadable archive", dataDir: validDataDir,
+			args: []string{testGenerateCommand, testPathFlag, filepath.Dir(unreadableArchive)},
+			url:  "http://localhost:11434/api/generate", want: "File error:", additionalDiagnostic: "archive",
+		})
+	} else {
+		t.Run("generation directory includes an unreadable archive", func(t *testing.T) {
+			t.Skipf("fixture permissions are not enforced: %v", err)
+		})
 	}
 
 	for _, tc := range tests {
@@ -75,8 +95,10 @@ func TestCLIExitStatus(t *testing.T) {
 			if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
 				t.Fatalf("got process error %v and output %q; want exit 1", err, output)
 			}
-			if !strings.Contains(string(output), tc.want) {
-				t.Errorf("output %q does not contain %q", output, tc.want)
+			for _, diagnostic := range []string{tc.want, tc.additionalDiagnostic} {
+				if !strings.Contains(string(output), diagnostic) {
+					t.Errorf("output %q does not contain %q", output, diagnostic)
+				}
 			}
 		})
 	}
