@@ -6,10 +6,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jae-labs/flashcards/internal/store"
+	"github.com/jae-labs/flashcards/internal/tui/layout"
 )
 
 const manualCatalogFile = "manual"
@@ -134,5 +136,41 @@ func TestAdminReloadReportsReadFailureAndCanRecover(t *testing.T) {
 	if !strings.Contains(recovered, "Table refreshed") || strings.Contains(recovered, "no such table") ||
 		!strings.Contains(recovered, initial.Question) || !strings.Contains(recovered, next.Question) {
 		t.Fatalf("recovered refresh should show success and both cards: %q", recovered)
+	}
+}
+
+func TestAdminViewFitsUnicodeTextByTerminalColumns(t *testing.T) {
+	database, err := store.NewStore(filepath.Join(t.TempDir(), "cards.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(database.Close)
+
+	const terminalWidth = 100
+	_, questionWidth, answerWidth, _ := layout.CalculateTableColumnWidths(layout.CalculateContentWidth(terminalWidth))
+	question := strings.Repeat("é", questionWidth-1) + "?"
+	answer := strings.Repeat("界", answerWidth) + "UNSHOWN"
+	wantAnswer := strings.Repeat("界", (answerWidth-1)/2) + "…"
+
+	card := store.Flashcard{File: manualCatalogFile, Question: question, Answer: answer}
+	if err := database.InsertFlashcard(card); err != nil {
+		t.Fatal(err)
+	}
+	cards, err := database.GetAllFlashcards()
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := NewAdminModel(database, cards)
+	model.Update(tea.WindowSizeMsg{Width: terminalWidth, Height: 25})
+	screen := model.View()
+
+	if !utf8.ValidString(screen) || strings.ContainsRune(screen, utf8.RuneError) {
+		t.Error("table rendering corrupted a character")
+	}
+	if !strings.Contains(screen, question) {
+		t.Errorf("question fits its terminal columns but was clipped: %q", screen)
+	}
+	if !strings.Contains(screen, wantAnswer) || strings.Contains(screen, "UNSHOWN") {
+		t.Errorf("wide answer must clip at the terminal column and retain the ellipsis: %q", screen)
 	}
 }
