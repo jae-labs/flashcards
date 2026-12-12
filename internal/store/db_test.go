@@ -459,3 +459,52 @@ func TestGetAllFlashcards_EmptyDatabase(t *testing.T) {
 		t.Errorf("Expected 0 flashcards in empty database, got %d", len(cards))
 	}
 }
+
+func TestReviewSelectionPersistsLiteralFileNamesAndSchedule(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cards.db")
+	db, err := NewStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	selectedFile := "/notes/user's draft.md"
+	otherFile := "/notes/unrelated.md"
+	for _, card := range []Flashcard{
+		{File: selectedFile, Question: "Due", Answer: "User's answer", RevisitIn: 0},
+		{File: selectedFile, Question: "Scheduled", Answer: "Later", RevisitIn: 4},
+		{File: otherFile, Question: "Unrelated", Answer: "Other", RevisitIn: 0},
+	} {
+		if err := db.InsertFlashcard(card); err != nil {
+			t.Fatal(err)
+		}
+	}
+	due, err := db.GetFlashcardsForReviewByFiles([]string{selectedFile, "' OR 1=1 --"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(due) != 1 || due[0].File != selectedFile || due[0].Question != "Due" ||
+		due[0].Answer != "User's answer" || due[0].RevisitIn != 0 {
+		t.Fatalf("selected due cards = %+v; want only the literal matching due card", due)
+	}
+
+	due[0].RevisitIn = 7
+	if err := db.UpdateFlashcard(due[0]); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	reopened, err := NewStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	due, err = reopened.GetFlashcardsForReviewByFiles([]string{selectedFile})
+	if err != nil || len(due) != 0 {
+		t.Fatalf("selected due cards after reopening = %+v, %v; want none", due, err)
+	}
+	due, err = reopened.GetFlashcardsForReview()
+	if err != nil || len(due) != 1 || due[0].File != otherFile {
+		t.Fatalf("all due cards after reopening = %+v, %v; want the unrelated card", due, err)
+	}
+}
