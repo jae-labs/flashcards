@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io/fs"
@@ -75,9 +76,10 @@ func TestCLIExitStatus(t *testing.T) {
 		additionalDiagnostic     string
 		wantSuccess              bool
 		wantNoData               bool
+		checkStreams             bool
 	}
 	tests := []cliCase{
-		{name: "unknown command", dataDir: validDataDir, args: []string{"unknown-command"}, want: "unknown command"},
+		{name: "unknown command", dataDir: filepath.Join(workDir, "unknown"), args: []string{"unknown-command"}, want: `unknown command "unknown-command"`, wantNoData: true, checkStreams: true},
 		{
 			name: "generation rejects extra positional arguments", dataDir: filepath.Join(workDir, "extra-generate"),
 			args: []string{testGenerateCommand, testPathFlag, plainText, unexpectedArg},
@@ -96,7 +98,7 @@ func TestCLIExitStatus(t *testing.T) {
 		{
 			name: "generation help remains local", dataDir: filepath.Join(workDir, "local-help"),
 			args: []string{testGenerateCommand, "--help"}, want: testPathFlag,
-			additionalDiagnostic: "--model", wantSuccess: true, wantNoData: true,
+			additionalDiagnostic: "--model", wantSuccess: true, wantNoData: true, checkStreams: true,
 		},
 		{name: "data directory blocked", dataDir: blocker, args: []string{testReviewCommand}, want: "Could not create data directory"},
 		{name: "database path is a directory", dataDir: dataDir, args: []string{testReviewCommand}, want: "Database initialization failed"},
@@ -129,7 +131,10 @@ func TestCLIExitStatus(t *testing.T) {
 			}
 			cli := exec.CommandContext(ctx, executable, args...)
 			cli.Env = append(os.Environ(), runExitTest+"=1", "FLASHCARDS_DATA_DIR="+tc.dataDir, "FLASHCARDS_OLLAMA_URL="+tc.url)
-			output, err := cli.CombinedOutput()
+			var stdout, stderr bytes.Buffer
+			cli.Stdout, cli.Stderr = &stdout, &stderr
+			err = cli.Run()
+			output := stdout.String() + stderr.String()
 			if tc.wantNoData {
 				if _, statErr := os.Stat(tc.dataDir); !errors.Is(statErr, fs.ErrNotExist) {
 					t.Errorf("argument handling unexpectedly initialized data: stat error = %v", statErr)
@@ -146,8 +151,17 @@ func TestCLIExitStatus(t *testing.T) {
 				}
 			}
 			for _, diagnostic := range []string{tc.want, tc.additionalDiagnostic} {
-				if !strings.Contains(string(output), diagnostic) {
+				if !strings.Contains(output, diagnostic) {
 					t.Errorf("output %q does not contain %q", output, diagnostic)
+				}
+			}
+			if tc.checkStreams {
+				if tc.wantSuccess {
+					if !strings.Contains(stdout.String(), tc.want) || stderr.Len() != 0 {
+						t.Errorf("help should go to stdout only; stdout=%q stderr=%q", stdout.String(), stderr.String())
+					}
+				} else if stdout.Len() != 0 || strings.Count(stderr.String(), tc.want) != 1 {
+					t.Errorf("expected one diagnostic on stderr and no stdout; stdout=%q stderr=%q", stdout.String(), stderr.String())
 				}
 			}
 		})
