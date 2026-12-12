@@ -20,6 +20,7 @@ jobs:
       pull-requests: read
     with:
       make-target: ci
+      golangci-lint-version: v2.16.0
       govulncheck: true
 
   ci-gate:

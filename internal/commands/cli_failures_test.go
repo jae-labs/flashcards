@@ -11,12 +11,23 @@ import (
 	"time"
 )
 
+const (
+	testAdminCommand    = "admin"
+	testReviewCommand   = "review"
+	testGenerateCommand = "generate"
+	testArgSeparator    = "--"
+	testPathFlag        = "--path"
+	testTidesQuestion   = "What causes tides?"
+	testScienceDeck     = "science.md"
+	testTidesAnswer     = "Gravitational pull."
+)
+
 const runExitTest = "FLASHCARDS_TEST_RUN_CLI"
 
 func TestCLIExitStatus(t *testing.T) {
 	if os.Getenv(runExitTest) == "1" {
 		for i, arg := range os.Args {
-			if arg == "--" {
+			if arg == testArgSeparator {
 				RootCmd.SetArgs(os.Args[i+1:])
 				Execute()
 				return
@@ -41,19 +52,23 @@ func TestCLIExitStatus(t *testing.T) {
 		args                     []string
 	}{
 		{name: "unknown command", dataDir: validDataDir, args: []string{"unknown-command"}, want: "unknown command"},
-		{name: "data directory blocked", dataDir: blocker, args: []string{"review"}, want: "Could not create data directory"},
-		{name: "database path is a directory", dataDir: dataDir, args: []string{"review"}, want: "Database initialization failed"},
-		{name: "missing generation path", dataDir: validDataDir, args: []string{"generate"}, want: "Please provide a file or folder"},
-		{name: "generation path does not exist", dataDir: validDataDir, args: []string{"generate", "--path", filepath.Join(workDir, "absent.md")}, want: "Invalid file path"},
-		{name: "invalid Ollama target", dataDir: validDataDir, args: []string{"generate", "--path", workDir}, url: "http://%", want: "Invalid Ollama URL"},
+		{name: "data directory blocked", dataDir: blocker, args: []string{testReviewCommand}, want: "Could not create data directory"},
+		{name: "database path is a directory", dataDir: dataDir, args: []string{testReviewCommand}, want: "Database initialization failed"},
+		{name: "missing generation path", dataDir: validDataDir, args: []string{testGenerateCommand}, want: "Please provide a file or folder"},
+		{name: "generation path does not exist", dataDir: validDataDir, args: []string{testGenerateCommand, testPathFlag, filepath.Join(workDir, "absent.md")}, want: "Invalid file path"},
+		{name: "invalid Ollama target", dataDir: validDataDir, args: []string{testGenerateCommand, testPathFlag, workDir}, url: "http://%", want: "Invalid Ollama URL"},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
-			args := append([]string{"-test.run=^TestCLIExitStatus$", "--"}, tc.args...)
-			cli := exec.CommandContext(ctx, os.Args[0], args...)
+			args := append([]string{"-test.run=^TestCLIExitStatus$", testArgSeparator}, tc.args...)
+			executable, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			cli := exec.CommandContext(ctx, executable, args...)
 			cli.Env = append(os.Environ(), runExitTest+"=1", "FLASHCARDS_DATA_DIR="+tc.dataDir, "FLASHCARDS_OLLAMA_URL="+tc.url)
 			output, err := cli.CombinedOutput()
 			var exitErr *exec.ExitError

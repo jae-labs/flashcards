@@ -80,7 +80,7 @@ func TestAdminSessionCreatesAndDeletesOnlyTheSelectedCard(t *testing.T) {
 	requireScreen(fmt.Sprintf("Delete Flashcard ID %d?", cards[1].ID))
 	model.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	if got := storedCards(); !slices.Equal(got, cards) {
-		t.Fatalf("cancelling delete changed the deck: %+v", got)
+		t.Fatalf("canceling delete changed the deck: %+v", got)
 	}
 	model.Update(runeKey('d'))
 	model.Update(runeKey('y'))

@@ -11,6 +11,11 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+const (
+	testPickerScreen  = "please select file(s)"
+	testChooseAllKeys = " \r"
+)
+
 func TestReviewPersistsOnlyScheduledCards(t *testing.T) {
 	database := useTestStore(t)
 	const selectedFile = "biology.md"
@@ -27,7 +32,7 @@ func TestReviewPersistsOnlyScheduledCards(t *testing.T) {
 	}
 
 	runInTerminal(t, func() { ReviewCmd.Run(ReviewCmd, nil) }, []terminalStep{
-		{screen: "please select file(s)", keys: "j \r"},
+		{screen: testPickerScreen, keys: "j \r"},
 		{screen: cards[0].Question, keys: "\r"},
 		{screen: cards[0].Answer, keys: "c"},
 		{screen: "Revisit in (days)", keys: "7"},
@@ -67,11 +72,11 @@ func TestReviewHandlesSelectionWithoutDueCards(t *testing.T) {
 		name, keys, message string
 	}{
 		{name: "quit selection", keys: "q", message: "No files selected"},
-		{name: "select future cards", keys: " \r", message: "No flashcards due for review"},
+		{name: "select future cards", keys: testChooseAllKeys, message: "No flashcards due for review"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			runInTerminal(t, func() { ReviewCmd.Run(ReviewCmd, nil) }, []terminalStep{
-				{screen: "please select file(s)", keys: tc.keys},
+				{screen: testPickerScreen, keys: tc.keys},
 				{screen: tc.message},
 			})
 		})
