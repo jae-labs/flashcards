@@ -68,7 +68,7 @@ func TestAdminKeyboardNavigationAndReset(t *testing.T) {
 	model.Update(runeKey('d'))
 	model.Update(runeKey('n'))
 	if model.view != adminList || len(model.flashcards) != len(cards) {
-		t.Errorf("cancelling delete should preserve the cards; view %v, cards %d", model.view, len(model.flashcards))
+		t.Errorf("canceling delete should preserve the cards; view %v, cards %d", model.view, len(model.flashcards))
 	}
 	model.Update(runeKey('b'))
 	model.Update(runeKey('y'))
@@ -138,7 +138,7 @@ func TestFileSelectorShowsSelectedFilesAndScrollsLongPaths(t *testing.T) {
 			t.Errorf("initial selection missing %q:\n%s", want, view)
 		}
 	}
-	for range len(files) {
+	for range files {
 		model.Update(tea.KeyMsg{Type: tea.KeyDown})
 	}
 	view = model.View()

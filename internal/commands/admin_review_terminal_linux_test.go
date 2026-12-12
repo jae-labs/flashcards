@@ -10,7 +10,7 @@ import (
 func TestAdminCancelsDeletionAndQuitsWithoutChanges(t *testing.T) {
 	database := useTestStore(t)
 	card := store.Flashcard{
-		File: "science.md", Question: "What causes tides?", Answer: "Gravitational pull.", RevisitIn: 3,
+		File: testScienceDeck, Question: testTidesQuestion, Answer: testTidesAnswer, RevisitIn: 3,
 	}
 	if err := database.InsertFlashcard(card); err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func TestAdminCancelsDeletionAndQuitsWithoutChanges(t *testing.T) {
 
 func TestReviewReportsScheduleWriteFailureAndLeavesCardDue(t *testing.T) {
 	database := useTestStore(t)
-	card := store.Flashcard{File: "science.md", Question: "What causes tides?", Answer: "Gravitational pull."}
+	card := store.Flashcard{File: testScienceDeck, Question: testTidesQuestion, Answer: testTidesAnswer}
 	if err := database.InsertFlashcard(card); err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestReviewReportsScheduleWriteFailureAndLeavesCardDue(t *testing.T) {
 	}
 
 	runInTerminal(t, func() { ReviewCmd.Run(ReviewCmd, nil) }, []terminalStep{
-		{screen: "please select file(s)", keys: " \r"},
+		{screen: testPickerScreen, keys: testChooseAllKeys},
 		{screen: card.Question, keys: "\r"},
 		{screen: card.Answer, keys: "c"},
 		{screen: "Revisit in (days)", keys: "7"},
@@ -77,7 +77,7 @@ func TestReviewReportsUnreadableDeckAfterSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	runInTerminal(t, func() { ReviewCmd.Run(ReviewCmd, nil) }, []terminalStep{
-		{screen: "science.md", keys: " \r"},
+		{screen: testScienceDeck, keys: testChooseAllKeys},
 		{screen: "DB query error:"},
 	})
 }

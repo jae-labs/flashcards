@@ -42,8 +42,8 @@ func TestCommandsReportUnavailableDatabase(t *testing.T) {
 		run  func()
 		want string
 	}{
-		{"review", func() { ReviewCmd.Run(ReviewCmd, nil) }, "Failed to get files from database"},
-		{"admin", func() { AdminCmd.Run(AdminCmd, nil) }, "DB error"},
+		{testReviewCommand, func() { ReviewCmd.Run(ReviewCmd, nil) }, "Failed to get files from database"},
+		{testAdminCommand, func() { AdminCmd.Run(AdminCmd, nil) }, "DB error"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -9,8 +9,8 @@ func TestAdminCmd_Definition(t *testing.T) {
 		t.Fatal("AdminCmd should not be nil")
 	}
 
-	if AdminCmd.Use != "admin" {
-		t.Errorf("AdminCmd.Use = %q, want %q", AdminCmd.Use, "admin")
+	if AdminCmd.Use != testAdminCommand {
+		t.Errorf("AdminCmd.Use = %q, want %q", AdminCmd.Use, testAdminCommand)
 	}
 
 	if AdminCmd.Short == "" {
@@ -27,8 +27,8 @@ func TestReviewCmd_Definition(t *testing.T) {
 		t.Fatal("ReviewCmd should not be nil")
 	}
 
-	if ReviewCmd.Use != "review" {
-		t.Errorf("ReviewCmd.Use = %q, want %q", ReviewCmd.Use, "review")
+	if ReviewCmd.Use != testReviewCommand {
+		t.Errorf("ReviewCmd.Use = %q, want %q", ReviewCmd.Use, testReviewCommand)
 	}
 
 	if ReviewCmd.Short == "" {
