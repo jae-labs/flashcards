@@ -12,6 +12,8 @@ import (
 	"github.com/jae-labs/flashcards/internal/store"
 )
 
+const manualCatalogFile = "manual"
+
 func TestAdminSessionCreatesAndDeletesOnlyTheSelectedCard(t *testing.T) {
 	database, err := store.NewStore(filepath.Join(t.TempDir(), "cards.db"))
 	if err != nil {
@@ -68,8 +70,8 @@ func TestAdminSessionCreatesAndDeletesOnlyTheSelectedCard(t *testing.T) {
 		t.Fatalf("two creates yielded %d rows: %+v", len(cards), cards)
 	}
 	want := []store.Flashcard{
-		{ID: cards[0].ID, File: "manual", Question: "Lowest planet orbit?", Answer: "Mercury", RevisitIn: 1},
-		{ID: cards[1].ID, File: "manual", Question: "Largest planet?", Answer: "Jupiter", RevisitIn: 7},
+		{ID: cards[0].ID, File: manualCatalogFile, Question: "Lowest planet orbit?", Answer: "Mercury", RevisitIn: 1},
+		{ID: cards[1].ID, File: manualCatalogFile, Question: "Largest planet?", Answer: "Jupiter", RevisitIn: 7},
 	}
 	if !slices.Equal(cards, want) {
 		t.Fatalf("saved cards = %+v; want %+v", cards, want)
@@ -97,7 +99,7 @@ func TestAdminReloadReportsReadFailureAndCanRecover(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(database.Close)
-	initial := store.Flashcard{File: "manual", Question: "Largest ocean?", Answer: "Pacific"}
+	initial := store.Flashcard{File: manualCatalogFile, Question: "Largest ocean?", Answer: "Pacific"}
 	if err := database.InsertFlashcard(initial); err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +125,7 @@ func TestAdminReloadReportsReadFailureAndCanRecover(t *testing.T) {
 	if _, err := database.DB.Exec("ALTER TABLE unavailable_cards RENAME TO flashcards"); err != nil {
 		t.Fatal(err)
 	}
-	next := store.Flashcard{File: "manual", Question: "Smallest ocean?", Answer: "Arctic"}
+	next := store.Flashcard{File: manualCatalogFile, Question: "Smallest ocean?", Answer: "Arctic"}
 	if err := database.InsertFlashcard(next); err != nil {
 		t.Fatal(err)
 	}
