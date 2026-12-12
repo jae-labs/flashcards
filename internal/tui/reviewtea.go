@@ -162,7 +162,11 @@ func (m *ReviewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if percent > 1.0 {
 				percent = 1.0
 			}
-			cmd = m.progress.SetPercent(percent)
+			// The frame callback retains SetPercent's receiver. Give it a
+			// snapshot so a later tick or card cannot change its identity.
+			frameProgress := m.progress
+			cmd = frameProgress.SetPercent(percent)
+			m.progress = frameProgress
 			cmds = append(cmds, cmd)
 		}
 		m.timer, cmd = m.timer.Update(msg)
