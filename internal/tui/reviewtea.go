@@ -91,8 +91,10 @@ func (m *ReviewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 	case timer.TimeoutMsg:
-		m.view = viewAnswer
-		return m, tea.Batch(cmds...)
+		if m.view == viewQuestion && msg.ID == m.timer.ID() {
+			m.view = viewAnswer
+		}
+		return m, nil
 	case tea.KeyMsg:
 		if msg.String() == keys.Q {
 			m.quitting = true

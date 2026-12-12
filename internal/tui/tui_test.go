@@ -1013,7 +1013,7 @@ func TestReviewModelUpdate(t *testing.T) {
 
 	// Test timer timeout
 	model.view = viewQuestion
-	timeoutMsg := timer.TimeoutMsg{}
+	timeoutMsg := timer.TimeoutMsg{ID: model.timer.ID()}
 	newModel, _ = model.Update(timeoutMsg)
 	updatedModel = newModel.(*ReviewModel)
 	if updatedModel.view != viewAnswer {
