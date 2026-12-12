@@ -11,6 +11,7 @@ import (
 
 var ReviewCmd = &cobra.Command{
 	Use:   "review",
+	Args:  cobra.NoArgs,
 	Short: "Review flashcards",
 	Run: func(cmd *cobra.Command, args []string) {
 		// Step 1: Get all unique files from database
