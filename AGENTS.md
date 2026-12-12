@@ -21,7 +21,6 @@ Flashcards is a Go CLI that generates and reviews local flashcards with Ollama, 
 - keep imports on module path `github.com/jae-labs/flashcards/...`
 - every time code changes, scan and update affected docs and CI workflows in the same change
 - do not mix unrelated cleanup into feature work
-- all code changes must go through a pull request with passing CI checks; merge only after CI passes
 
 ## Validate before done
 
