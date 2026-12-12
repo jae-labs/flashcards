@@ -1,6 +1,9 @@
 package tui
 
 import (
+	"errors"
+	"io"
+	"os"
 	"strings"
 	"testing"
 
@@ -57,18 +60,49 @@ func TestTruncate(t *testing.T) {
 	}
 }
 
-func TestPrintFunctions(t *testing.T) {
-	// Since Print functions write to stdout, we can't easily test output
-	// But we can ensure they don't panic
-	defer func() {
-		if r := recover(); r != nil {
-			t.Errorf("Print function panicked: %v", r)
-		}
+func TestPrintFunctionsReportMessagesAndErrorCause(t *testing.T) {
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	defer writer.Close()
+
+	func() {
+		originalOutput := os.Stdout
+		os.Stdout = writer
+		defer func() { os.Stdout = originalOutput }()
+
+		PrintInfo("Looking for review files")
+		PrintError("Database query failed", errors.New("database is closed"))
+		PrintError("No input file selected", nil)
+		PrintSuccess("Flashcards saved")
 	}()
 
-	PrintInfo("test info")
-	PrintError("test error", nil)
-	PrintSuccess("test success")
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	output, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSuffix(string(output), "\n"), "\n")
+	want := [][]string{
+		{"Looking for review files"},
+		{"Database query failed", "database is closed"},
+		{"No input file selected"},
+		{"Flashcards saved"},
+	}
+	if len(lines) != len(want) {
+		t.Fatalf("console output has %d lines, want %d: %q", len(lines), len(want), output)
+	}
+	for i, fragments := range want {
+		for _, fragment := range fragments {
+			if !strings.Contains(lines[i], fragment) {
+				t.Errorf("console line %d = %q, want %q", i+1, lines[i], fragment)
+			}
+		}
+	}
 }
 
 func TestNewAdminModel(t *testing.T) {
