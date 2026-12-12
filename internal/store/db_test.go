@@ -3,6 +3,7 @@ package store
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -212,53 +213,43 @@ func TestIsFileProcessed(t *testing.T) {
 }
 
 func TestUpdateFlashcardFull(t *testing.T) {
-	store := setupTestDB(t)
-	defer store.Close()
+	db := setupTestDB(t)
+	t.Cleanup(db.Close)
 
-	// Insert a flashcard
-	fc := Flashcard{File: testFileOne, Question: questionOneDB, Answer: answerOneDB, RevisitIn: 0}
-	err := store.InsertFlashcard(fc)
-	if err != nil {
-		t.Fatalf("InsertFlashcard() error = %v", err)
+	first := Flashcard{File: testFileOne, Question: questionOneDB, Answer: answerOneDB}
+	second := Flashcard{File: testFileTwo, Question: questionTwoDB, Answer: answerTwo}
+	for _, card := range []Flashcard{first, second} {
+		if err := db.InsertFlashcard(card); err != nil {
+			t.Fatal(err)
+		}
 	}
-
-	// Get the inserted flashcard
-	cards, err := store.GetAllFlashcards()
-	if err != nil {
-		t.Fatalf("GetAllFlashcards() error = %v", err)
-	}
-
-	if len(cards) != 1 {
-		t.Fatalf("Expected 1 flashcard, got %d", len(cards))
+	before, err := db.GetAllFlashcards()
+	if err != nil || len(before) != 2 {
+		t.Fatalf("initial cards = %+v, %v; want two cards", before, err)
 	}
 
-	// Update all fields
-	cards[0].Question = "Q1 Updated"
-	cards[0].Answer = "A1 Updated"
-	cards[0].File = "/test/updated.md"
-	cards[0].RevisitIn = 10
-	err = store.UpdateFlashcardFull(cards[0])
-	if err != nil {
-		t.Errorf("UpdateFlashcardFull() error = %v", err)
+	moved := Flashcard{
+		ID: before[0].ID, File: testFileThree,
+		Question: "Updated question", Answer: "Updated answer", RevisitIn: 10,
+	}
+	if err := db.UpdateFlashcardFull(moved); err != nil {
+		t.Fatal(err)
 	}
 
-	// Verify the update
-	updatedCards, err := store.GetAllFlashcards()
-	if err != nil {
-		t.Fatalf("GetAllFlashcards() error = %v", err)
+	second.ID = before[1].ID
+	got, err := db.GetAllFlashcards()
+	if err != nil || !slices.Equal(got, []Flashcard{second, moved}) {
+		t.Fatalf("updated catalog = %+v, %v; want untouched due card followed by moved card", got, err)
 	}
 
-	if updatedCards[0].Question != "Q1 Updated" {
-		t.Errorf("Expected Question 'Q1 Updated', got '%s'", updatedCards[0].Question)
+	files, err := db.GetUniqueFiles()
+	if err != nil || !slices.Equal(files, []string{testFileTwo, testFileThree}) {
+		t.Fatalf("listed files = %v, %v; want only the two current files", files, err)
 	}
-	if updatedCards[0].Answer != "A1 Updated" {
-		t.Errorf("Expected Answer 'A1 Updated', got '%s'", updatedCards[0].Answer)
-	}
-	if updatedCards[0].File != "/test/updated.md" {
-		t.Errorf("Expected File '/test/updated.md', got '%s'", updatedCards[0].File)
-	}
-	if updatedCards[0].RevisitIn != 10 {
-		t.Errorf("Expected RevisitIn 10, got %d", updatedCards[0].RevisitIn)
+
+	due, err := db.GetFlashcardsForReviewByFiles([]string{testFileOne, testFileTwo, testFileThree})
+	if err != nil || !slices.Equal(due, []Flashcard{second}) {
+		t.Fatalf("selected review cards = %+v, %v; want only the untouched due card", due, err)
 	}
 }
 
