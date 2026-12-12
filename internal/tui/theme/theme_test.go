@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/bubbles/table"
+	"github.com/charmbracelet/lipgloss"
 )
 
 func TestApplyTableStyles(t *testing.T) {
@@ -82,39 +83,33 @@ func TestLayoutConstants(t *testing.T) {
 	}
 }
 
-func TestStylesNotNil(t *testing.T) {
-	// Verify all styles are initialized (not nil/zero value)
-	// We'll check by trying to render with them
+func TestThemeDistinguishesInteractiveAndStatusStates(t *testing.T) {
 	tests := []struct {
-		name  string
-		style interface{}
+		name     string
+		active   lipgloss.Style
+		inactive lipgloss.Style
 	}{
-		{"TitleStyle", TitleStyle},
-		{"QuestionStyle", QuestionStyle},
-		{"AnswerStyle", AnswerStyle},
-		{"LabelStyle", LabelStyle},
-		{"SuccessStyle", SuccessStyle},
-		{"ErrorStyle", ErrorStyle},
-		{"InfoStyle", InfoStyle},
-		{"HelpStyle", HelpStyle},
-		{"SelectedStyle", SelectedStyle},
-		{"UnselectedStyle", UnselectedStyle},
-		{"CursorStyle", CursorStyle},
-		{"InputFocusedStyle", InputFocusedStyle},
-		{"InputBlurredStyle", InputBlurredStyle},
-		{"CheckedStyle", CheckedStyle},
-		{"UncheckedStyle", UncheckedStyle},
-		{"TableHeaderStyle", TableHeaderStyle},
-		{"TableSelectedStyle", TableSelectedStyle},
+		{"selection", SelectedStyle, UnselectedStyle},
+		{"checkbox", CheckedStyle, UncheckedStyle},
+		{"input focus", InputFocusedStyle, InputBlurredStyle},
+		{"feedback", ErrorStyle, SuccessStyle},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Just verify the style exists and doesn't cause issues
-			// The actual rendering is handled by lipgloss
-			if tt.style == nil {
-				t.Errorf("%s is nil", tt.name)
+			if tt.active.GetForeground() == tt.inactive.GetForeground() {
+				t.Errorf("%s states must have distinguishable foreground colors", tt.name)
 			}
 		})
+	}
+
+	if InputFocusedStyle.GetBackground() == InputBlurredStyle.GetBackground() {
+		t.Error("focused input needs a distinguishable background")
+	}
+	if InputFocusedStyle.Render("example") == "" || InputBlurredStyle.Render("example") == "" {
+		t.Error("both input states must render text")
+	}
+	if !ErrorStyle.GetBold() || !SuccessStyle.GetBold() {
+		t.Error("success and error feedback must be emphasized")
 	}
 }
