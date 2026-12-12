@@ -12,6 +12,7 @@ import (
 )
 
 const (
+	testRevisitScreen = "Revisit in (days)"
 	testPickerScreen  = "please select file(s)"
 	testChooseAllKeys = " \r"
 )
@@ -35,7 +36,7 @@ func TestReviewPersistsOnlyScheduledCards(t *testing.T) {
 		{screen: testPickerScreen, keys: "j \r"},
 		{screen: cards[0].Question, keys: "\r"},
 		{screen: cards[0].Answer, keys: "c"},
-		{screen: "Revisit in (days)", keys: "7"},
+		{screen: testRevisitScreen, keys: "7"},
 		{screen: cards[1].Question, keys: "\r"},
 		{screen: cards[1].Answer, keys: "i"},
 		{screen: cards[3].Question, keys: "q"},
