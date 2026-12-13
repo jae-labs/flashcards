@@ -38,6 +38,14 @@ func TestParseFlashcards(t *testing.T) {
 			},
 		},
 		{
+			name:  "orphan and repeated answers",
+			input: "A: orphan\nQ: First?\nA: One\nA: stray\nQ: Second?\nA: Two",
+			expected: []map[string]string{
+				{questionField: "First?", answerField: "One"},
+				{questionField: "Second?", answerField: "Two"},
+			},
+		},
+		{
 			name:     "no Q&A",
 			input:    "Some text",
 			expected: []map[string]string{},
