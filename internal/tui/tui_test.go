@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -522,6 +523,68 @@ func TestAdminModelHandleBulkResetConfirm(t *testing.T) {
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.view != adminList {
 		t.Error("View should return to adminList on 'n'")
+	}
+}
+
+func TestAdminModelBulkResetRevisitIn(t *testing.T) {
+	s, err := store.NewStore(t.TempDir() + "/test.db")
+	if err != nil {
+		t.Fatalf("create store: %v", err)
+	}
+	defer s.Close()
+
+	for _, card := range []store.Flashcard{
+		{Question: questionOne, Answer: answerOne, File: testFileName, RevisitIn: 3},
+		{Question: questionTwo, Answer: answerTwoTUI, File: "other.md", RevisitIn: 11},
+	} {
+		if err := s.InsertFlashcard(card); err != nil {
+			t.Fatalf("insert card: %v", err)
+		}
+	}
+	before, err := s.GetAllFlashcards()
+	if err != nil {
+		t.Fatalf("read cards before reset: %v", err)
+	}
+	if len(before) != 2 || before[0].RevisitIn != 3 || before[1].RevisitIn != 11 {
+		t.Fatalf("expected two distinct nonzero intervals, got %+v", before)
+	}
+
+	model := NewAdminModel(s, before)
+	model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'b'}})
+	updated, _ := model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	model = updated.(*AdminModel)
+
+	persisted, err := s.GetAllFlashcards()
+	if err != nil {
+		t.Fatalf("read cards after reset: %v", err)
+	}
+	if len(persisted) != len(before) {
+		t.Fatalf("bulk reset left %d cards, want %d", len(persisted), len(before))
+	}
+	wantByID := make(map[int]store.Flashcard, len(before))
+	for _, card := range before {
+		card.RevisitIn = 0
+		wantByID[card.ID] = card
+	}
+	for _, card := range persisted {
+		if want, ok := wantByID[card.ID]; !ok || card != want {
+			t.Errorf("persisted card %d = %+v, want %+v", card.ID, card, want)
+		}
+	}
+
+	if model.view != adminList {
+		t.Errorf("view after confirmation = %v, want admin list", model.view)
+	}
+	if !slices.Equal(model.flashcards, persisted) {
+		t.Errorf("reloaded model cards = %+v, want persisted cards %+v", model.flashcards, persisted)
+	}
+	if rows := model.table.Rows(); len(rows) != 2 || rows[0][3] != "0 days" || rows[1][3] != "0 days" {
+		t.Errorf("reloaded table rows = %v, want two zero-day intervals", rows)
+	}
+	const success = "Reset RevisitIn to 0 for 2 flashcards"
+	if rendered := model.View(); !strings.Contains(rendered, success) {
+		t.Errorf("rendered view does not show %q: %q", success, rendered)
 	}
 }
 
