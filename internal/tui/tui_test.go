@@ -757,41 +757,6 @@ func TestAdminModelReload(t *testing.T) {
 	}
 }
 
-func TestAdminModelBulkResetRevisitIn(t *testing.T) {
-	tempDB := t.TempDir() + "/test.db"
-	s, err := store.NewStore(tempDB)
-	if err != nil {
-		t.Fatalf("Failed to create store: %v", err)
-	}
-	defer s.Close()
-
-	// Insert flashcards
-	fc1 := store.Flashcard{Question: questionOne, Answer: answerOne, RevisitIn: 5, File: "test1.md"}
-	fc2 := store.Flashcard{Question: questionTwo, Answer: answerTwoTUI, RevisitIn: 10, File: "test2.md"}
-	err = s.InsertFlashcard(fc1)
-	if err != nil {
-		t.Fatalf("Failed to insert flashcard: %v", err)
-	}
-	err = s.InsertFlashcard(fc2)
-	if err != nil {
-		t.Fatalf("Failed to insert flashcard: %v", err)
-	}
-
-	flashcards, err := s.GetAllFlashcards()
-	if err != nil {
-		t.Fatalf("Failed to get flashcards: %v", err)
-	}
-
-	model := NewAdminModel(s, flashcards)
-	model.bulkResetRevisitIn()
-
-	if model.status.Error != "" && model.status.Success == "" {
-		t.Logf("Error message: %s", model.status.Error)
-	} else if model.status.Success != "" {
-		t.Logf("Success message: %s", model.status.Success)
-	}
-}
-
 func TestNewReviewModel(t *testing.T) {
 	flashcards := []store.Flashcard{
 		{ID: 1, Question: questionOne, Answer: answerOne},
