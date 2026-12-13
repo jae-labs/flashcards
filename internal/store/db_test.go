@@ -389,7 +389,7 @@ func setupTestDB(t *testing.T) *Store {
 	return store
 }
 
-func TestNewStore_ErrorHandling(t *testing.T) {
+func TestNewStoreHandlesInvalidPath(t *testing.T) {
 	// Test with invalid path (e.g., directory that doesn't exist and can't be created)
 	invalidPath := "/invalid/path/that/does/not/exist/test.db"
 	store, err := NewStore(invalidPath)
@@ -409,7 +409,7 @@ func TestNewStore_ErrorHandling(t *testing.T) {
 	}
 }
 
-func TestGetFlashcardsForReview_EmptyDatabase(t *testing.T) {
+func TestGetFlashcardsForReviewReturnsEmptyDatabaseResults(t *testing.T) {
 	store := setupTestDB(t)
 	defer store.Close()
 
@@ -423,7 +423,7 @@ func TestGetFlashcardsForReview_EmptyDatabase(t *testing.T) {
 	}
 }
 
-func TestGetUniqueFiles_EmptyDatabase(t *testing.T) {
+func TestGetUniqueFilesReturnsEmptyDatabaseResults(t *testing.T) {
 	store := setupTestDB(t)
 	defer store.Close()
 
@@ -437,7 +437,7 @@ func TestGetUniqueFiles_EmptyDatabase(t *testing.T) {
 	}
 }
 
-func TestGetAllFlashcards_EmptyDatabase(t *testing.T) {
+func TestGetAllFlashcardsReturnsEmptyDatabaseResults(t *testing.T) {
 	store := setupTestDB(t)
 	defer store.Close()
 
