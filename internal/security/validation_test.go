@@ -1,8 +1,10 @@
 package security
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -62,22 +64,25 @@ func TestValidateFilePath(t *testing.T) {
 
 func TestValidateFilePathSpecialCases(t *testing.T) {
 	tempDir := t.TempDir()
-
-	// Create a symlink (if supported)
-	symlinkPath := filepath.Join(tempDir, "symlink")
-	testFile := filepath.Join(tempDir, "target.md")
-	err := os.WriteFile(testFile, []byte("# Test"), 0600)
-	if err == nil {
-		// Try to create symlink (may fail on Windows)
-		_ = os.Symlink(testFile, symlinkPath)
-		// Test symlink - should work if symlink was created
-		if _, err := os.Lstat(symlinkPath); err == nil {
-			err := ValidateFilePath(symlinkPath)
-			// Symlink to a file should be valid (it's a regular file)
-			if err != nil {
-				t.Logf("Symlink validation: %v (may be expected)", err)
-			}
+	target := filepath.Join(tempDir, "target.md")
+	link := filepath.Join(tempDir, "symlink")
+	if err := os.WriteFile(target, []byte("# Test"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		if runtime.GOOS == "windows" && errors.Is(err, os.ErrPermission) {
+			t.Skipf("symlinks unavailable: %v", err)
 		}
+		t.Fatal(err)
+	}
+	if err := ValidateFilePath(link); err != nil {
+		t.Fatalf("valid deck symlink rejected: %v", err)
+	}
+	if err := os.Remove(target); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateFilePath(link); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("dangling symlink error = %v, want os.ErrNotExist", err)
 	}
 }
 
