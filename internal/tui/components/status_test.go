@@ -7,7 +7,7 @@ import (
 
 const successText = "Success"
 
-func TestStatusMessage_Render(t *testing.T) {
+func TestStatusMessageRendersCurrentMessage(t *testing.T) {
 	tests := []struct {
 		name     string
 		error    string
@@ -65,7 +65,7 @@ func TestStatusMessage_Render(t *testing.T) {
 	}
 }
 
-func TestStatusMessage_SetError(t *testing.T) {
+func TestStatusMessageSetErrorReplacesSuccess(t *testing.T) {
 	s := &StatusMessage{
 		Error:   "",
 		Success: "Previous success",
@@ -81,7 +81,7 @@ func TestStatusMessage_SetError(t *testing.T) {
 	}
 }
 
-func TestStatusMessage_SetSuccess(t *testing.T) {
+func TestStatusMessageSetSuccessReplacesError(t *testing.T) {
 	s := &StatusMessage{
 		Error:   "Previous error",
 		Success: "",
@@ -97,7 +97,7 @@ func TestStatusMessage_SetSuccess(t *testing.T) {
 	}
 }
 
-func TestStatusMessage_Clear(t *testing.T) {
+func TestStatusMessageClearsBothMessages(t *testing.T) {
 	s := &StatusMessage{
 		Error:   "Some error",
 		Success: "Some success",
@@ -113,7 +113,7 @@ func TestStatusMessage_Clear(t *testing.T) {
 	}
 }
 
-func TestStatusMessage_HasMessage(t *testing.T) {
+func TestStatusMessageReportsWhetherSet(t *testing.T) {
 	tests := []struct {
 		name     string
 		error    string

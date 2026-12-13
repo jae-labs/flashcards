@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-func TestAdminCmd_Definition(t *testing.T) {
+func TestAdminCommandDefinition(t *testing.T) {
 	if AdminCmd == nil {
 		t.Fatal("AdminCmd should not be nil")
 	}
@@ -22,7 +22,7 @@ func TestAdminCmd_Definition(t *testing.T) {
 	}
 }
 
-func TestReviewCmd_Definition(t *testing.T) {
+func TestReviewCommandDefinition(t *testing.T) {
 	if ReviewCmd == nil {
 		t.Fatal("ReviewCmd should not be nil")
 	}

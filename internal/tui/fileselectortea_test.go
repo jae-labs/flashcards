@@ -46,7 +46,7 @@ func TestNewFileSelectorModel(t *testing.T) {
 	}
 }
 
-func TestFileSelectorModel_Init(t *testing.T) {
+func TestFileSelectorInitReturnsNoCommand(t *testing.T) {
 	model := NewFileSelectorModel([]string{"/path/to/file.md"})
 	cmd := model.Init()
 
@@ -55,7 +55,7 @@ func TestFileSelectorModel_Init(t *testing.T) {
 	}
 }
 
-func TestFileSelectorModel_Update_WindowSize(t *testing.T) {
+func TestFileSelectorUpdatesWindowSize(t *testing.T) {
 	model := NewFileSelectorModel([]string{"/path/to/file.md"})
 
 	msg := tea.WindowSizeMsg{Width: 100, Height: 50}
@@ -70,7 +70,7 @@ func TestFileSelectorModel_Update_WindowSize(t *testing.T) {
 	}
 }
 
-func TestFileSelectorModel_Update_Navigation(t *testing.T) {
+func TestFileSelectorNavigatesWithKeys(t *testing.T) {
 	files := []string{fileOne, fileTwo, fileThree}
 
 	tests := []struct {
@@ -142,7 +142,7 @@ func TestFileSelectorModel_Update_Navigation(t *testing.T) {
 	}
 }
 
-func TestFileSelectorModel_Update_ToggleSelection(t *testing.T) {
+func TestFileSelectorTogglesCurrentFile(t *testing.T) {
 	files := []string{fileOne, fileTwo}
 	model := NewFileSelectorModel(files)
 	model.cursor = 1 // Position on first actual file
@@ -166,7 +166,7 @@ func TestFileSelectorModel_Update_ToggleSelection(t *testing.T) {
 	}
 }
 
-func TestFileSelectorModel_Update_ToggleAllFiles(t *testing.T) {
+func TestFileSelectorTogglesAllFiles(t *testing.T) {
 	files := []string{fileOne, fileTwo}
 	model := NewFileSelectorModel(files)
 	model.cursor = 0 // Position on "All Files" option
@@ -190,7 +190,7 @@ func TestFileSelectorModel_Update_ToggleAllFiles(t *testing.T) {
 	}
 }
 
-func TestFileSelectorModel_Update_Confirm(t *testing.T) {
+func TestFileSelectorConfirmsSelectedFiles(t *testing.T) {
 	files := []string{fileOne, fileTwo}
 	model := NewFileSelectorModel(files)
 	model.selected[fileOne] = true
@@ -212,7 +212,7 @@ func TestFileSelectorModel_Update_Confirm(t *testing.T) {
 	}
 }
 
-func TestFileSelectorModel_Update_Quit(t *testing.T) {
+func TestFileSelectorQuitsWithKeyboardShortcuts(t *testing.T) {
 	tests := []struct {
 		name string
 		key  tea.KeyType
@@ -250,7 +250,7 @@ func TestFileSelectorModel_Update_Quit(t *testing.T) {
 	}
 }
 
-func TestFileSelectorModel_View(t *testing.T) {
+func TestFileSelectorRendersFileChoices(t *testing.T) {
 	files := []string{fileOne, fileTwo}
 	model := NewFileSelectorModel(files)
 	model.width = 80
@@ -300,7 +300,7 @@ func TestFileSelectorPreservesSelectionOnResize(t *testing.T) {
 	}
 }
 
-func TestFileSelectorModel_View_AfterConfirm(t *testing.T) {
+func TestFileSelectorHidesViewAfterConfirmation(t *testing.T) {
 	model := NewFileSelectorModel([]string{fileOne})
 	model.confirmed = true
 
@@ -311,7 +311,7 @@ func TestFileSelectorModel_View_AfterConfirm(t *testing.T) {
 	}
 }
 
-func TestFileSelectorModel_areAllFilesSelected(t *testing.T) {
+func TestFileSelectorDetectsWhenAllFilesAreSelected(t *testing.T) {
 	files := []string{fileOne, fileTwo}
 	model := NewFileSelectorModel(files)
 
@@ -333,7 +333,7 @@ func TestFileSelectorModel_areAllFilesSelected(t *testing.T) {
 	}
 }
 
-func TestFileSelectorModel_getSelectedFiles(t *testing.T) {
+func TestFileSelectorCollectsCurrentSelections(t *testing.T) {
 	files := []string{fileOne, fileTwo, fileThree}
 	model := NewFileSelectorModel(files)
 
@@ -360,7 +360,7 @@ func TestFileSelectorModel_getSelectedFiles(t *testing.T) {
 	}
 }
 
-func TestFileSelectorModel_GetSelectedFiles(t *testing.T) {
+func TestFileSelectorReturnsConfirmedSelections(t *testing.T) {
 	files := []string{fileOne}
 	model := NewFileSelectorModel(files)
 	model.selectedFiles = []string{fileOne}
