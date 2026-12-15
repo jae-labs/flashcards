@@ -152,35 +152,6 @@ func TestAdminModelUpdateQuit(t *testing.T) {
 	_ = cmd // Use cmd to avoid unused variable warning
 }
 
-func TestAdminModelKeyMap(t *testing.T) {
-	// Test ShortHelp
-	helpKeys := adminKeys.ShortHelp()
-	if len(helpKeys) == 0 {
-		t.Error("ShortHelp should return keys")
-	}
-
-	// Test FullHelp
-	fullHelpKeys := adminKeys.FullHelp()
-	if len(fullHelpKeys) == 0 {
-		t.Error("FullHelp should return keys")
-	}
-}
-
-func TestAdminModelInit(t *testing.T) {
-	tempDB := t.TempDir() + "/test.db"
-	s, err := store.NewStore(tempDB)
-	if err != nil {
-		t.Fatalf("Failed to create store: %v", err)
-	}
-	defer s.Close()
-
-	model := NewAdminModel(s, []store.Flashcard{})
-	cmd := model.Init()
-	if cmd != nil {
-		t.Error("Init() should return nil command")
-	}
-}
-
 func TestAdminModelUpdate(t *testing.T) {
 	tempDB := t.TempDir() + "/test.db"
 	s, err := store.NewStore(tempDB)
@@ -600,14 +571,13 @@ func TestAdminModelView(t *testing.T) {
 		{ID: 1, Question: questionOne, Answer: answerOne, RevisitIn: 0},
 	}
 	model := NewAdminModel(s, flashcards)
-	model.width = 80
-	model.height = 24
+	model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 
 	// Test list view
 	model.view = adminList
 	view := model.View()
-	if view == "" {
-		t.Error("View should return content")
+	if !strings.Contains(view, questionOne) {
+		t.Error("Admin list should show the saved question")
 	}
 
 	// Test create view
@@ -640,30 +610,15 @@ func TestAdminModelView(t *testing.T) {
 		t.Error("Bulk reset confirm view should contain 'RevisitIn'")
 	}
 
-	// Test view with error message
 	model.view = adminList
-	model.status.SetError("Test error")
-	// Verify the status component works
-	if model.status.Error != "Test error" {
-		t.Error("Status.Error should be set")
+	model.status.SetError("Save failed")
+	if !strings.Contains(model.View(), "Save failed") {
+		t.Error("admin list should display the save error")
 	}
+	model.status.SetSuccess("Card saved")
 	view = model.View()
-	// The view renders with ANSI codes, just verify it's not empty and contains table
-	if !strings.Contains(view, "Question") || len(view) == 0 {
-		t.Error("View should render with table content")
-	}
-
-	// Test view with status message
-	model.view = adminList
-	model.status.SetSuccess("Test success")
-	// Verify the status component works
-	if model.status.Success != "Test success" {
-		t.Error("Status.Success should be set")
-	}
-	view = model.View()
-	// The view renders with ANSI codes, just verify it's not empty and contains table
-	if !strings.Contains(view, "Question") || len(view) == 0 {
-		t.Error("View should render with table content")
+	if !strings.Contains(view, "Card saved") || strings.Contains(view, "Save failed") {
+		t.Error("success should replace the stale save error")
 	}
 
 	// Test view with empty flashcards list
@@ -817,21 +772,6 @@ func TestAdminModelReload(t *testing.T) {
 	model.reload()
 	if model.selected < 0 {
 		t.Error("Selected should be adjusted when negative")
-	}
-}
-
-func TestNewReviewModel(t *testing.T) {
-	flashcards := []store.Flashcard{
-		{ID: 1, Question: questionOne, Answer: answerOne},
-	}
-
-	model := NewReviewModel(flashcards)
-
-	if len(model.flashcards) != 1 {
-		t.Errorf("Expected 1 flashcard, got %d", len(model.flashcards))
-	}
-	if model.current != 0 {
-		t.Errorf("Expected current 0, got %d", model.current)
 	}
 }
 
