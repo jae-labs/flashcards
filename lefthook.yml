@@ -4,6 +4,8 @@
 #
 # Go version is pinned in go.mod (read natively by mise and CI).
 
+glob_matcher: doublestar
+
 pre-commit:
   jobs:
     - name: go-fmt
