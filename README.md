@@ -31,6 +31,12 @@ Flashcards is a fast, minimal command-line tool for turning your notes into inte
 
 Designed for simplicity, privacy, and security. Runs entirely offline and stores your cards locally in a SQLite database. It was developed and tested on macOS, but works on any platform that supports the Ollama App.
 
+## Stack
+
+- **Runtime & CLI:** Go, Cobra
+- **UI:** Bubble Tea, Bubbles, Lip Gloss
+- **Storage & AI:** SQLite (`go-sqlite3`), local Ollama API
+
 ## Quick Start
 
 1. **Install Ollama Desktop:**
