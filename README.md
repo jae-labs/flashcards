@@ -35,7 +35,7 @@ Designed for simplicity, privacy, and security. Runs entirely offline and stores
 
 1. **Install Ollama Desktop:**
 
-   - Download and install from [ollama.com](http://ollama.com/)
+   - Download and install from [ollama.com](https://ollama.com)
 
 2. **Pull the llama3.1 model:**
 
@@ -49,7 +49,7 @@ Designed for simplicity, privacy, and security. Runs entirely offline and stores
 
      ```bash
      brew tap jae-labs/formulae
-     brew install flashcards
+     brew install jae-labs/formulae/flashcards
      ```
 
      > [!TIP]
