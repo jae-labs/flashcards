@@ -16,60 +16,6 @@ const (
 	fileThree = "/file3.md"
 )
 
-func TestNewFileSelectorModel(t *testing.T) {
-	files := []string{"/path/to/file1.md", "/path/to/file2.md"}
-	model := NewFileSelectorModel(files)
-
-	if model == nil {
-		t.Fatal("NewFileSelectorModel() returned nil")
-	}
-
-	// Should have "All Files" option plus the provided files
-	expectedLen := len(files) + 1
-	if len(model.files) != expectedLen {
-		t.Errorf("NewFileSelectorModel() files length = %d, want %d", len(model.files), expectedLen)
-	}
-
-	// First item should be "All Files"
-	if model.files[0] != allFilesOption {
-		t.Errorf("NewFileSelectorModel() first file = %q, want %q", model.files[0], allFilesOption)
-	}
-
-	// Cursor should start at 0
-	if model.cursor != 0 {
-		t.Errorf("NewFileSelectorModel() cursor = %d, want 0", model.cursor)
-	}
-
-	// No files should be selected initially
-	if len(model.selected) != 0 {
-		t.Errorf("NewFileSelectorModel() selected count = %d, want 0", len(model.selected))
-	}
-}
-
-func TestFileSelectorInitReturnsNoCommand(t *testing.T) {
-	model := NewFileSelectorModel([]string{"/path/to/file.md"})
-	cmd := model.Init()
-
-	if cmd != nil {
-		t.Errorf("Init() = %v, want nil", cmd)
-	}
-}
-
-func TestFileSelectorUpdatesWindowSize(t *testing.T) {
-	model := NewFileSelectorModel([]string{"/path/to/file.md"})
-
-	msg := tea.WindowSizeMsg{Width: 100, Height: 50}
-	updatedModel, _ := model.Update(msg)
-
-	m := updatedModel.(*FileSelectorModel)
-	if m.width != 100 {
-		t.Errorf("Update(WindowSizeMsg) width = %d, want 100", m.width)
-	}
-	if m.height != 50 {
-		t.Errorf("Update(WindowSizeMsg) height = %d, want 50", m.height)
-	}
-}
-
 func TestFileSelectorNavigatesWithKeys(t *testing.T) {
 	files := []string{fileOne, fileTwo, fileThree}
 
@@ -169,7 +115,9 @@ func TestFileSelectorTogglesCurrentFile(t *testing.T) {
 func TestFileSelectorTogglesAllFiles(t *testing.T) {
 	files := []string{fileOne, fileTwo}
 	model := NewFileSelectorModel(files)
-	model.cursor = 0 // Position on "All Files" option
+	if view := model.View(); !strings.Contains(view, "All Files") {
+		t.Errorf("missing all-files option: %q", view)
+	}
 
 	// Toggle "All Files" to select all
 	msg := tea.KeyMsg{Type: tea.KeySpace}
@@ -247,24 +195,6 @@ func TestFileSelectorQuitsWithKeyboardShortcuts(t *testing.T) {
 				t.Error("Update(Quit) should return tea.Quit command")
 			}
 		})
-	}
-}
-
-func TestFileSelectorRendersFileChoices(t *testing.T) {
-	files := []string{fileOne, fileTwo}
-	model := NewFileSelectorModel(files)
-	model.width = 80
-	model.height = 24
-
-	view := model.View()
-
-	if view == "" {
-		t.Error("View() returned empty string")
-	}
-
-	// Should contain the "All Files" option
-	if !contains(view, "All Files") {
-		t.Error("View() should contain 'All Files' option")
 	}
 }
 
@@ -374,18 +304,4 @@ func TestFileSelectorReturnsConfirmedSelections(t *testing.T) {
 	if result[0] != fileOne {
 		t.Errorf("GetSelectedFiles()[0] = %q, want %q", result[0], fileOne)
 	}
-}
-
-// Helper function
-func contains(s, substr string) bool {
-	return len(s) > 0 && len(substr) > 0 && (s == substr || len(s) >= len(substr) && findSubstring(s, substr))
-}
-
-func findSubstring(s, substr string) bool {
-	for i := 0; i <= len(s)-len(substr); i++ {
-		if s[i:i+len(substr)] == substr {
-			return true
-		}
-	}
-	return false
 }

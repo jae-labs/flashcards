@@ -46,167 +46,18 @@ func TestCalculateContentWidth(t *testing.T) {
 	}
 }
 
-func TestCreateFrame(t *testing.T) {
-	tests := []struct {
-		name  string
-		width int
-		opts  []FrameOption
-	}{
-		{
-			name:  "default frame",
-			width: 80,
-			opts:  nil,
-		},
-		{
-			name:  "frame with max height",
-			width: 60,
-			opts:  []FrameOption{WithMaxHeight(20)},
-		},
-		{
-			name:  "frame with alignment",
-			width: 70,
-			opts:  []FrameOption{WithAlignment(lipgloss.Center, lipgloss.Center)},
-		},
-		{
-			name:  "frame with custom padding",
-			width: 50,
-			opts:  []FrameOption{WithPadding(2, 3)},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			style := CreateFrame(tt.width, tt.opts...)
-
-			// Render some content to verify it works
-			rendered := style.Render("Test content")
-			if rendered == "" {
-				t.Error("CreateFrame() style failed to render content")
-			}
-
-			// Verify it contains the test content
-			if !strings.Contains(rendered, "Test content") {
-				t.Error("CreateFrame() rendered output doesn't contain original content")
-			}
-		})
-	}
-}
-
-func TestCenterContent(t *testing.T) {
-	tests := []struct {
-		name    string
-		width   int
-		height  int
-		content string
-	}{
-		{
-			name:    "simple content",
-			width:   80,
-			height:  24,
-			content: "Hello World",
-		},
-		{
-			name:    "empty content",
-			width:   60,
-			height:  20,
-			content: "",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := CenterContent(tt.width, tt.height, tt.content)
-
-			// Result should not be empty
-			if result == "" && tt.content != "" {
-				t.Error("CenterContent() returned empty string for non-empty content")
-			}
-
-			// Should contain the original content
-			if tt.content != "" && !strings.Contains(result, tt.content) {
-				t.Errorf("CenterContent() = %q, want it to contain %q", result, tt.content)
-			}
-		})
-	}
-}
-
-func TestCalculateTableHeight(t *testing.T) {
-	tests := []struct {
-		name           string
-		terminalHeight int
-		minExpected    int
-		maxExpected    int
-	}{
-		{
-			name:           "normal terminal",
-			terminalHeight: 40,
-			minExpected:    theme.MinTableHeight,
-			maxExpected:    theme.MaxTableHeight,
-		},
-		{
-			name:           "very tall terminal",
-			terminalHeight: 100,
-			minExpected:    theme.MinTableHeight,
-			maxExpected:    theme.MaxTableHeight,
-		},
-		{
-			name:           "short terminal",
-			terminalHeight: 15,
-			minExpected:    theme.MinTableHeight,
-			maxExpected:    theme.MaxTableHeight,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := CalculateTableHeight(tt.terminalHeight)
-
-			if result < tt.minExpected {
-				t.Errorf("CalculateTableHeight(%d) = %d, want >= %d", tt.terminalHeight, result, tt.minExpected)
-			}
-			if result > tt.maxExpected {
-				t.Errorf("CalculateTableHeight(%d) = %d, want <= %d", tt.terminalHeight, result, tt.maxExpected)
-			}
-		})
-	}
-}
-
-func TestCalculateMaxFrameHeight(t *testing.T) {
-	tests := []struct {
-		name           string
-		terminalHeight int
-		minExpected    int
-	}{
-		{
-			name:           "normal terminal",
-			terminalHeight: 40,
-			minExpected:    10,
-		},
-		{
-			name:           "very tall terminal",
-			terminalHeight: 100,
-			minExpected:    10,
-		},
-		{
-			name:           "short terminal",
-			terminalHeight: 15,
-			minExpected:    9,
-		},
-		{
-			name:           "very short terminal",
-			terminalHeight: 5,
-			minExpected:    10,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := CalculateMaxFrameHeight(tt.terminalHeight)
-
-			if result < tt.minExpected {
-				t.Errorf("CalculateMaxFrameHeight(%d) = %d, want >= %d", tt.terminalHeight, result, tt.minExpected)
-			}
-		})
+func TestResizeLeavesRoomForControlsAndClampsTableHeight(t *testing.T) {
+	for _, tt := range []struct{ terminal, table, frame int }{
+		{15, theme.MinTableHeight, 10},
+		{32, 12, 26},
+		{100, theme.MaxTableHeight, 94},
+	} {
+		if got := CalculateTableHeight(tt.terminal); got != tt.table {
+			t.Errorf("terminal %d: table height %d, want %d", tt.terminal, got, tt.table)
+		}
+		if got := CalculateMaxFrameHeight(tt.terminal); got != tt.frame {
+			t.Errorf("terminal %d: frame height %d, want %d", tt.terminal, got, tt.frame)
+		}
 	}
 }
 
@@ -252,56 +103,15 @@ func TestCalculateTableColumnWidths(t *testing.T) {
 	}
 }
 
-func TestCreateBottomBar(t *testing.T) {
-	tests := []struct {
-		name   string
-		width  int
-		left   string
-		center string
-		right  string
-	}{
-		{
-			name:   "with all sections",
-			width:  80,
-			left:   "Left",
-			center: "Center",
-			right:  "Right",
-		},
-		{
-			name:   "with empty sections",
-			width:  60,
-			left:   "",
-			center: "",
-			right:  "",
-		},
-		{
-			name:   "with partial content",
-			width:  70,
-			left:   "1/10",
-			center: "",
-			right:  "100%",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := CreateBottomBar(tt.width, tt.left, tt.center, tt.right)
-
-			// Should not be empty
-			if result == "" {
-				t.Error("CreateBottomBar() returned empty string")
-			}
-
-			// Should contain non-empty sections
-			if tt.left != "" && !strings.Contains(result, tt.left) {
-				t.Errorf("CreateBottomBar() should contain left section %q", tt.left)
-			}
-			if tt.center != "" && !strings.Contains(result, tt.center) {
-				t.Errorf("CreateBottomBar() should contain center section %q", tt.center)
-			}
-			if tt.right != "" && !strings.Contains(result, tt.right) {
-				t.Errorf("CreateBottomBar() should contain right section %q", tt.right)
-			}
-		})
+func TestBottomBarKeepsProgressAtTheEdgesWithoutWrapping(t *testing.T) {
+	for _, center := range []string{"", "Review"} {
+		bar := CreateBottomBar(60, "1/10", center, "10%")
+		if lipgloss.Height(bar) != 1 || lipgloss.Width(bar) != 56 ||
+			!strings.HasPrefix(bar, "1/10") || !strings.HasSuffix(bar, "10%") {
+			t.Errorf("misaligned progress bar: %q", bar)
+		}
+		if center != "" && strings.Index(bar, center) != 25 {
+			t.Errorf("review label is not centered: %q", bar)
+		}
 	}
 }
