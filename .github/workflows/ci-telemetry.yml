@@ -5,11 +5,12 @@ on:
     workflows: [CI]
     types: [completed]
 
-permissions:
-  actions: read
+permissions: {}
 
 jobs:
   publish:
+    permissions:
+      actions: read
     uses: jae-labs/.github/.github/workflows/reusable-ops-telemetry.yml@main
     secrets:
       HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}

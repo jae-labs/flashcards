@@ -3,6 +3,12 @@ name: Coverage
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - AGENTS.md
+      - README.md
+      - 'docs/**/*.md'
+      - '.github/workflows/**'
+      - '.github/dependabot.yml'
   workflow_dispatch:
 
 permissions: {}

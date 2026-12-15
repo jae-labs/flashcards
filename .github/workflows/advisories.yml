@@ -5,13 +5,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: advisories-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   advisories:
+    permissions:
+      contents: read
     uses: jae-labs/.github/.github/workflows/reusable-ops-advisories.yml@main
