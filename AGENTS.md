@@ -72,11 +72,11 @@ Apply these defaults to new code and tests while preserving platform- or API-req
 
 ---
 
-## Purpose
+## Overview
 
 Flashcards is a Go CLI that generates and reviews local flashcards with Ollama, Cobra, Bubble Tea, and SQLite.
 
-## Repo shape
+## Repo Shape
 
 - `cmd/flashcards`: CLI entrypoint
 - `internal/commands`: Cobra commands and app wiring
@@ -86,19 +86,17 @@ Flashcards is a Go CLI that generates and reviews local flashcards with Ollama, 
 - `internal/ollama`: Ollama integration and response parsing
 - `internal/security`: path and input validation
 
-## Make changes safely
-
-- preserve package boundaries
-- keep imports on module path `github.com/jae-labs/flashcards/...`
-
-## Validate before done
-
-Read `Makefile` before adding new dev commands.
+## Commands
 
 ```bash
 make fmt
 make lint
+make ci
 ```
+
+## Constraints
+
+- Keep imports on module path `github.com/jae-labs/flashcards/...`.
 
 ## Testing
 
