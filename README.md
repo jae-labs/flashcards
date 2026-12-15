@@ -150,6 +150,10 @@ Below are some screenshots of Flashcards in action:
 
 ![Review](screenshots/review.png)
 
+## Local checks
+
+Use `make help` to list commands. Run `make ci` for race tests, a native build and Go vet. Run `make lint` for golangci-lint and `make fmt` to format with Go and goimports. Use `make install PREFIX="$HOME/.local"` for a user-local install. Release workflows build the platform-specific binaries.
+
 ## Contributing
 
 See [CONTRIBUTING.md](https://github.com/jae-labs/flashcards?tab=contributing-ov-file).
