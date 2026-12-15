@@ -1,4 +1,4 @@
-name: Security advisory
+name: Advisories
 
 on:
   push:
@@ -9,9 +9,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: security-advisory-${{ github.ref }}
+  group: advisories-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  security:
-    uses: jae-labs/.github/.github/workflows/reusable-ops-security-advisory.yml@main
+  advisories:
+    uses: jae-labs/.github/.github/workflows/reusable-ops-advisories.yml@main
