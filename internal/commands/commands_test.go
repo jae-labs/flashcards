@@ -109,72 +109,26 @@ func TestGetMarkdownFiles(t *testing.T) {
 	}
 }
 
-func TestSpinnerModelInit(t *testing.T) {
-	sm := spinnerModel{
-		spinner: spinner.New(),
-		done:    false,
-		msg:     "test",
+func TestGenerationStopsSpinnerAndKeepsResultAfterLateTick(t *testing.T) {
+	model := spinnerModel{spinner: spinner.New()}
+	if !strings.Contains(model.View(), "Generating flashcards") {
+		t.Fatal("missing progress message during generation")
 	}
-	cmd := sm.Init()
-	if cmd == nil {
-		t.Error("Init() should return a command")
-	}
-}
-
-func TestSpinnerModelUpdate(t *testing.T) {
-	sm := spinnerModel{
-		spinner: spinner.New(),
-		done:    false,
-		msg:     "test",
-	}
-
-	// Test with tick message when not done
-	tickCmd := sm.spinner.Tick
-	sm.spinner, _ = sm.spinner.Update(tickCmd())
-	tickMsg := spinner.TickMsg{}
-	newModel, cmd := sm.Update(tickMsg)
-	if newModel == nil {
-		t.Error("Update() should return a model")
-	}
-	if cmd == nil && !sm.done {
-		t.Error("Update() should return a command when not done")
-	}
-
-	// Test with tick message when done
-	sm.done = true
-	newModel, _ = sm.Update(tickMsg)
-	if newModel == nil {
-		t.Error("Update() should return a model")
-	}
-
-	// Test with non-tick message
-	sm.done = false
-	newModel, _ = sm.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
-	if newModel == nil {
-		t.Error("Update() should return a model")
-	}
-}
-
-func TestSpinnerModelView(t *testing.T) {
-	sm := spinnerModel{
-		spinner: spinner.New(),
-		done:    false,
-		msg:     "test message",
-	}
-
-	// Test view when not done
-	view := sm.View()
-	if view == "" {
-		t.Error("View() should return a non-empty string")
-	}
-	if !strings.Contains(view, "Generating flashcards") {
-		t.Errorf("View() should contain 'Generating flashcards', got: %s", view)
-	}
-
-	// Test view when done
-	sm.done = true
-	view = sm.View()
-	if view != "" {
-		t.Errorf("View() should clear the spinner when done, got: %s", view)
+	const result = "Failed to generate cards"
+	updated, quit := model.Update(generationFinished(result))
+	for _, step := range []string{"completion", "late tick"} {
+		if step == "late tick" {
+			updated, quit = updated.Update(spinner.TickMsg{})
+		}
+		finished := updated.(spinnerModel)
+		if finished.msg != result || finished.View() != "" {
+			t.Fatalf("%s: message %q, spinner %q", step, finished.msg, finished.View())
+		}
+		if quit == nil {
+			t.Fatalf("%s: missing quit command", step)
+		}
+		if _, ok := quit().(tea.QuitMsg); !ok {
+			t.Fatalf("%s: expected spinner to quit", step)
+		}
 	}
 }

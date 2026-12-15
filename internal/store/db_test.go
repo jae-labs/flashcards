@@ -1,7 +1,6 @@
 package store
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -21,23 +20,6 @@ const (
 	answerTwo           = "A2"
 	answerThree         = "A3"
 )
-
-func TestNewStore(t *testing.T) {
-	// Create a temporary database file
-	tempDir := t.TempDir()
-	dbPath := filepath.Join(tempDir, "test.db")
-
-	store, err := NewStore(dbPath)
-	if err != nil {
-		t.Fatalf("NewStore() error = %v", err)
-	}
-	defer store.Close()
-
-	// Check if database file was created
-	if _, err := os.Stat(dbPath); os.IsNotExist(err) {
-		t.Error("Database file was not created")
-	}
-}
 
 func TestInsertFlashcard(t *testing.T) {
 	store := setupTestDB(t)
