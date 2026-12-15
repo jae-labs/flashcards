@@ -79,32 +79,6 @@ Designed for simplicity, privacy, and security. Runs entirely offline and stores
 
 That's it! No extra configuration needed. It will use the local Ollama API and store flashcards in a SQLite database.
 
-## Development
-
-This repo uses [Lefthook](https://lefthook.dev/) for local Git hooks.
-
-```bash
-lefthook install
-```
-
-Common local checks:
-
-```bash
-make fmt
-make test
-make lint
-```
-
-Dependabot updates Go modules and GitHub Actions weekly. Go records selected
-module versions in `go.mod` and checksums in `go.sum`; Dependabot updates both
-when needed. Run `go mod tidy` after changing dependencies and commit both
-files. CI checks that the module files are tidy and runs on all pull requests.
-
-Current hooks:
-
-- `pre-commit`: `gofmt`, `golangci-lint`
-- `pre-push`: `go test -v -race ./...`
-
 ## Admin Mode
 
 Flashcard's database management with full CRUD (Create, Read, Update, Delete) capabilities.

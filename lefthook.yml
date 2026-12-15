@@ -1,8 +1,10 @@
 ---
-# Lefthook Git Hooks
-# https://github.com/evilmartians/lefthook
-#
-# Go version is pinned in go.mod (read natively by mise and CI).
+remotes:
+  - git_url: https://github.com/jae-labs/.github.git
+    ref: main
+    refetch_frequency: 24h
+    configs:
+      - lefthook/base.yml
 
 pre-commit:
   jobs:
@@ -13,14 +15,6 @@ pre-commit:
     - name: go-lint
       glob: "**/*.go"
       run: golangci-lint run --timeout=5m
-    - name: github-actions-lint
-      glob: ".github/workflows/*.{yml,yaml}"
-      run: actionlint {staged_files}
-    - name: markdown-lint
-      glob: "**/*.md"
-      run: markdownlint-cli2 {staged_files}
-    - name: secrets-scan
-      run: gitleaks protect --staged --redact --verbose
 
 pre-push:
   jobs:
