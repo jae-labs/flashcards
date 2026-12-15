@@ -1,10 +1,12 @@
-.PHONY: help build test lint clean install run dev
+.PHONY: help build test test-coverage lint lint-fix clean install run dev generate review admin
+.PHONY: fmt vet mod-tidy mod-download deps ci
 
 # Variables
 BINARY_NAME=flashcards
 GO=go
 GOFLAGS=-v
 LDFLAGS=-s -w
+PREFIX ?= /usr/local
 BUILD_DIR=build
 CMD_DIR=cmd/flashcards
 
@@ -19,17 +21,6 @@ build: ## Build the binary
 	@mkdir -p $(BUILD_DIR)
 	@cd $(CMD_DIR) && CGO_ENABLED=1 $(GO) build $(GOFLAGS) -ldflags="$(LDFLAGS)" -o ../../$(BUILD_DIR)/$(BINARY_NAME)
 	@echo "Build complete: $(BUILD_DIR)/$(BINARY_NAME)"
-
-build-all: ## Build for all platforms
-	@echo "Building for all platforms..."
-	@mkdir -p $(BUILD_DIR)
-	# Linux AMD64
-	@cd $(CMD_DIR) && CC=gcc CGO_ENABLED=1 GOOS=linux GOARCH=amd64 $(GO) build -ldflags="$(LDFLAGS)" -o ../../$(BUILD_DIR)/$(BINARY_NAME)-linux-amd64
-	# macOS AMD64
-	@cd $(CMD_DIR) && CGO_ENABLED=1 GOOS=darwin GOARCH=amd64 $(GO) build -ldflags="$(LDFLAGS)" -o ../../$(BUILD_DIR)/$(BINARY_NAME)-darwin-amd64
-	# macOS ARM64
-	@cd $(CMD_DIR) && CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 $(GO) build -ldflags="$(LDFLAGS)" -o ../../$(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64
-	@echo "Build complete for all platforms"
 
 test: ## Run tests
 	@echo "Running tests..."
@@ -54,22 +45,23 @@ clean: ## Clean build artifacts
 
 install: build ## Install the binary
 	@echo "Installing $(BINARY_NAME)..."
-	@cp $(BUILD_DIR)/$(BINARY_NAME) /usr/local/bin/
+	@mkdir -p "$(DESTDIR)$(PREFIX)/bin"
+	@install -m 755 "$(BUILD_DIR)/$(BINARY_NAME)" "$(DESTDIR)$(PREFIX)/bin/$(BINARY_NAME)"
 	@echo "Install complete"
 
 run: build ## Build and run
 	@./$(BUILD_DIR)/$(BINARY_NAME)
 
-dev: ## Run in development mode (with live reload if available)
+dev: ## Run from source
 	@cd $(CMD_DIR) && CGO_ENABLED=1 $(GO) run .
 
-generate: ## Generate flashcards from markdown
+generate: build ## Generate flashcards from markdown
 	@./$(BUILD_DIR)/$(BINARY_NAME) generate --path ./
 
-review: ## Review flashcards
+review: build ## Review flashcards
 	@./$(BUILD_DIR)/$(BINARY_NAME) review
 
-admin: ## Open admin interface
+admin: build ## Open admin interface
 	@./$(BUILD_DIR)/$(BINARY_NAME) admin
 
 fmt: ## Format code
@@ -91,8 +83,7 @@ mod-download: ## Download go modules
 
 deps: mod-download ## Install dependencies
 	@echo "Installing development dependencies..."
-	@$(GO) install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+	@$(GO) install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 	@echo "Dependencies installed"
 
-ci: test build ## Run CI checks
-	@$(GO) vet ./...
+ci: test build vet ## Run race tests, build and vet
