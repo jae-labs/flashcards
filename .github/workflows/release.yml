@@ -3,8 +3,13 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'Rel
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+    paths-ignore:
+      - AGENTS.md
+      - README.md
+      - 'docs/**/*.md'
+      - '.github/workflows/**'
+      - '.github/dependabot.yml'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -17,8 +22,7 @@ on:
         required: false
         type: string
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'release-dry-run' || 'release' }}
