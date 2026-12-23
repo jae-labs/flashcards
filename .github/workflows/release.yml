@@ -9,7 +9,7 @@ on:
       - README.md
       - 'docs/**/*.md'
       - '.github/workflows/**'
-      - '.github/dependabot.yml'
+      - '.github/renovate.json'
   workflow_dispatch:
     inputs:
       dry_run:
