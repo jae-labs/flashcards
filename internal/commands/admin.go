@@ -5,7 +5,7 @@ import (
 
 	"github.com/jae-labs/flashcards/internal/tui"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/cobra"
 )
 

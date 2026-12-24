@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/charmbracelet/bubbles/progress"
-	"github.com/charmbracelet/bubbles/timer"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/progress"
+	"charm.land/bubbles/v2/timer"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jae-labs/flashcards/internal/store"
 	"github.com/jae-labs/flashcards/internal/tui/keys"
@@ -62,7 +62,7 @@ func NewReviewModel(flashcards []store.Flashcard) *ReviewModel {
 	// Use a custom gradient for the progress bar
 	d := 30 * time.Second
 	interval := 100 * time.Millisecond // smoother animation
-	p := progress.New(progress.WithGradient("#ff00e1ff", "#ff00e1ff"))
+	p := progress.New(progress.WithColors(lipgloss.Color("#ff00e1")))
 	p.ShowPercentage = false
 	return &ReviewModel{
 		flashcards: flashcards,
@@ -71,7 +71,7 @@ func NewReviewModel(flashcards []store.Flashcard) *ReviewModel {
 		correct:    make([]bool, len(flashcards)),
 		revisitIn:  make([]int, len(flashcards)),
 		progress:   p,
-		timer:      timer.NewWithInterval(d, interval),
+		timer:      timer.New(d, timer.WithInterval(interval)),
 		startTime:  time.Now(),
 		duration:   d,
 		interval:   interval,
@@ -95,7 +95,7 @@ func (m *ReviewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.view = viewAnswer
 		}
 		return m, nil
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if msg.String() == keys.Q {
 			m.quitting = true
 			return m, tea.Quit
@@ -147,8 +147,7 @@ func (m *ReviewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.QuitMsg:
 		m.quitting = true
 	case progress.FrameMsg:
-		progressModel, cmd := m.progress.Update(msg)
-		m.progress = progressModel.(progress.Model)
+		m.progress, cmd = m.progress.Update(msg)
 		cmds = append(cmds, cmd)
 		return m, tea.Batch(cmds...)
 	case timer.TickMsg:
@@ -189,8 +188,8 @@ func (m *ReviewModel) nextCard() tea.Cmd {
 	m.resultMsg = ""
 	m.duration = 30 * time.Second
 	m.startTime = time.Now()
-	m.timer = timer.NewWithInterval(m.duration, m.interval)
-	m.progress = progress.New(progress.WithGradient("#ff00e1ff", "#ff00e1ff"))
+	m.timer = timer.New(m.duration, timer.WithInterval(m.interval))
+	m.progress = progress.New(progress.WithColors(lipgloss.Color("#ff00e1")))
 	m.progress.ShowPercentage = false
 	return m.timer.Init()
 }
@@ -210,9 +209,9 @@ func (m *ReviewModel) FlashcardRevisitIn(idx int) int {
 	return m.revisitIn[idx]
 }
 
-func (m *ReviewModel) View() string {
+func (m *ReviewModel) View() tea.View {
 	if m.quitting {
-		return "Goodbye!"
+		return tea.NewView("Goodbye!")
 	}
 	total := len(m.flashcards)
 	current := m.current + 1
@@ -263,5 +262,5 @@ func (m *ReviewModel) View() string {
 	case viewDone:
 		content = fmt.Sprintf("\n%s\n%s", theme.SuccessStyle.Render(m.completionMsg+"\n"), bottomBar)
 	}
-	return layout.CenterContent(m.width, m.height, frame.Render(content)+"\n"+exitMsg)
+	return tea.NewView(layout.CenterContent(m.width, m.height, frame.Render(content)+"\n"+exitMsg))
 }

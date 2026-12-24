@@ -3,12 +3,12 @@
 package keys
 
 // Common key constants - these are the string representations of keys
-// as returned by bubbletea's KeyMsg.String() method.
+// as returned by bubbletea's KeyPressMsg.String() method.
 const (
 	Esc      = "esc"
 	Enter    = "enter"
 	Tab      = "tab"
-	Space    = " "
+	Space    = "space"
 	Up       = "up"
 	Down     = "down"
 	Left     = "left"

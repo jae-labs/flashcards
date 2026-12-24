@@ -14,8 +14,8 @@ import (
 	"github.com/jae-labs/flashcards/internal/store"
 	"github.com/jae-labs/flashcards/internal/tui"
 
-	"github.com/charmbracelet/bubbles/spinner"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/spinner"
+	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/cobra"
 )
 
@@ -49,11 +49,11 @@ func (m spinnerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m spinnerModel) View() string {
+func (m spinnerModel) View() tea.View {
 	if m.done {
-		return "" // The caller prints the final result after the spinner stops.
+		return tea.NewView("") // The caller prints the final result after the spinner stops.
 	}
-	return fmt.Sprintf("%s Generating flashcards...", m.spinner.View())
+	return tea.NewView(fmt.Sprintf("%s Generating flashcards...", m.spinner.View()))
 }
 
 var GenerateCmd = &cobra.Command{

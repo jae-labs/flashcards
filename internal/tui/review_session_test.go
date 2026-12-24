@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jae-labs/flashcards/internal/store"
 )
@@ -24,7 +24,7 @@ func TestReviewSessionHidesAnswersAndReportsResults(t *testing.T) {
 
 	assertScreen := func(step string, visible, hidden []string) {
 		t.Helper()
-		screen := model.View()
+		screen := model.View().Content
 		for _, want := range visible {
 			if !strings.Contains(screen, want) {
 				t.Errorf("%s: screen missing %q", step, want)
@@ -37,7 +37,7 @@ func TestReviewSessionHidesAnswersAndReportsResults(t *testing.T) {
 		}
 	}
 
-	enter := tea.KeyMsg{Type: tea.KeyEnter}
+	enter := tea.KeyPressMsg{Code: tea.KeyEnter}
 	assertScreen("before revealing the first answer", []string{firstQuestion, "1/2"}, []string{firstAnswer, secondAnswer})
 	model.Update(enter)
 	assertScreen("after revealing the first answer", []string{firstAnswer, "Answer:"}, []string{secondAnswer})

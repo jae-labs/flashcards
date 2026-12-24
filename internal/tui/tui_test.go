@@ -10,9 +10,9 @@ import (
 
 	"github.com/jae-labs/flashcards/internal/store"
 
-	"github.com/charmbracelet/bubbles/progress"
-	"github.com/charmbracelet/bubbles/timer"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/progress"
+	"charm.land/bubbles/v2/timer"
+	tea "charm.land/bubbletea/v2"
 )
 
 const (
@@ -140,7 +140,7 @@ func TestAdminModelUpdateQuit(t *testing.T) {
 	model := NewAdminModel(s, []store.Flashcard{})
 
 	// Send quit key
-	msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}}
+	msg := tea.KeyPressMsg{Code: 'q', Text: "q"}
 	newModel, cmd := model.Update(msg)
 
 	if newModel == nil {
@@ -177,7 +177,7 @@ func TestAdminModelUpdate(t *testing.T) {
 	}
 
 	// Test create key
-	createMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'c'}}
+	createMsg := tea.KeyPressMsg{Code: 'c', Text: "c"}
 	newModel, _ = model.Update(createMsg)
 	updatedModel := newModel.(*AdminModel)
 	if updatedModel.view != adminCreate {
@@ -186,7 +186,7 @@ func TestAdminModelUpdate(t *testing.T) {
 
 	// Test edit key
 	model.view = adminList
-	editMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}}
+	editMsg := tea.KeyPressMsg{Code: 'e', Text: "e"}
 	newModel, _ = model.Update(editMsg)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.view != adminEdit {
@@ -195,7 +195,7 @@ func TestAdminModelUpdate(t *testing.T) {
 
 	// Test delete key
 	model.view = adminList
-	deleteMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}}
+	deleteMsg := tea.KeyPressMsg{Code: 'd', Text: "d"}
 	newModel, _ = model.Update(deleteMsg)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.view != adminConfirmDelete {
@@ -204,7 +204,7 @@ func TestAdminModelUpdate(t *testing.T) {
 
 	// Test bulk reset key
 	model.view = adminList
-	bulkResetMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'b'}}
+	bulkResetMsg := tea.KeyPressMsg{Code: 'b', Text: "b"}
 	newModel, _ = model.Update(bulkResetMsg)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.view != adminConfirmBulkReset {
@@ -213,7 +213,7 @@ func TestAdminModelUpdate(t *testing.T) {
 
 	// Test reload key
 	model.view = adminList
-	reloadMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'r'}}
+	reloadMsg := tea.KeyPressMsg{Code: 'r', Text: "r"}
 	newModel, _ = model.Update(reloadMsg)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.status.Success != "Table refreshed" {
@@ -222,7 +222,7 @@ func TestAdminModelUpdate(t *testing.T) {
 
 	// Test help key
 	model.view = adminList
-	helpMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'?'}}
+	helpMsg := tea.KeyPressMsg{Code: '?', Text: "?"}
 	newModel, _ = model.Update(helpMsg)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.help.ShowAll != true {
@@ -233,7 +233,7 @@ func TestAdminModelUpdate(t *testing.T) {
 	if len(model.flashcards) > 0 {
 		model.view = adminList
 		model.selected = 0
-		pageDownMsg := tea.KeyMsg{Type: tea.KeyPgDown}
+		pageDownMsg := tea.KeyPressMsg{Code: tea.KeyPgDown}
 		newModel, _ = model.Update(pageDownMsg)
 		updatedModel = newModel.(*AdminModel)
 		// Should move cursor down by 10 or to end
@@ -249,7 +249,7 @@ func TestAdminModelUpdate(t *testing.T) {
 	if len(model.flashcards) > 0 {
 		model.view = adminList
 		model.selected = min(5, len(model.flashcards)-1)
-		pageUpMsg := tea.KeyMsg{Type: tea.KeyPgUp}
+		pageUpMsg := tea.KeyPressMsg{Code: tea.KeyPgUp}
 		newModel, _ = model.Update(pageUpMsg)
 		updatedModel = newModel.(*AdminModel)
 		// Should move cursor up by 10 or to start
@@ -261,7 +261,7 @@ func TestAdminModelUpdate(t *testing.T) {
 	// Test edit with empty list
 	model.view = adminList
 	model.flashcards = []store.Flashcard{}
-	editMsgEmpty := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}}
+	editMsgEmpty := tea.KeyPressMsg{Code: 'e', Text: "e"}
 	newModel, _ = model.Update(editMsgEmpty)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.view != adminList {
@@ -270,7 +270,7 @@ func TestAdminModelUpdate(t *testing.T) {
 
 	// Test delete with empty list
 	model.view = adminList
-	deleteMsgEmpty := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}}
+	deleteMsgEmpty := tea.KeyPressMsg{Code: 'd', Text: "d"}
 	newModel, _ = model.Update(deleteMsgEmpty)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.view != adminList {
@@ -279,7 +279,7 @@ func TestAdminModelUpdate(t *testing.T) {
 
 	// Test bulk reset with empty list
 	model.view = adminList
-	bulkResetMsgEmpty := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'b'}}
+	bulkResetMsgEmpty := tea.KeyPressMsg{Code: 'b', Text: "b"}
 	newModel, _ = model.Update(bulkResetMsgEmpty)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.view != adminList {
@@ -298,7 +298,7 @@ func TestAdminModelHandleCreateView(t *testing.T) {
 	model := NewAdminModel(s, []store.Flashcard{})
 	model.view = adminCreate
 
-	cancelMsg := tea.KeyMsg{Type: tea.KeyEsc}
+	cancelMsg := tea.KeyPressMsg{Code: tea.KeyEsc}
 	newModel, _ := model.handleCreateView(cancelMsg)
 	updatedModel := newModel.(*AdminModel)
 	if updatedModel.view != adminList {
@@ -307,7 +307,7 @@ func TestAdminModelHandleCreateView(t *testing.T) {
 
 	// Test tab
 	model.view = adminCreate
-	tabMsg := tea.KeyMsg{Type: tea.KeyTab}
+	tabMsg := tea.KeyPressMsg{Code: tea.KeyTab}
 	newModel, _ = model.handleCreateView(tabMsg)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.view != adminCreate {
@@ -316,7 +316,7 @@ func TestAdminModelHandleCreateView(t *testing.T) {
 
 	// An empty form must stay open without writing to the database.
 	model.view = adminCreate
-	enterMsg := tea.KeyMsg{Type: tea.KeyEnter}
+	enterMsg := tea.KeyPressMsg{Code: tea.KeyEnter}
 	newModel, _ = model.handleCreateView(enterMsg)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.view != adminCreate || updatedModel.status.Error == "" {
@@ -348,7 +348,7 @@ func TestAdminModelHandleEditView(t *testing.T) {
 	model.view = adminEdit
 	model.selected = 0
 
-	cancelMsg := tea.KeyMsg{Type: tea.KeyEsc}
+	cancelMsg := tea.KeyPressMsg{Code: tea.KeyEsc}
 	newModel, _ := model.handleEditView(cancelMsg)
 	updatedModel := newModel.(*AdminModel)
 	if updatedModel.view != adminList {
@@ -359,7 +359,7 @@ func TestAdminModelHandleEditView(t *testing.T) {
 	model.view = adminEdit
 	model.selected = 0
 	model.loadSelectedIntoForm()
-	tabMsg := tea.KeyMsg{Type: tea.KeyTab}
+	tabMsg := tea.KeyPressMsg{Code: tea.KeyTab}
 	newModel, _ = model.handleEditView(tabMsg)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.view != adminEdit {
@@ -374,7 +374,7 @@ func TestAdminModelHandleEditView(t *testing.T) {
 	model.questionInput.SetValue(revisedQuestion)
 	model.answerInput.SetValue(revisedAnswer)
 	model.revisitInput.SetValue("5")
-	enterMsg := tea.KeyMsg{Type: tea.KeyEnter}
+	enterMsg := tea.KeyPressMsg{Code: tea.KeyEnter}
 	newModel, _ = model.handleEditView(enterMsg)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.view != adminList || updatedModel.status.Error != "" {
@@ -395,7 +395,7 @@ func TestAdminModelHandleEditView(t *testing.T) {
 
 	// Test key input
 	model.view = adminEdit
-	keyMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}}
+	keyMsg := tea.KeyPressMsg{Code: 'a', Text: "a"}
 	newModel, _ = model.handleEditView(keyMsg)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.view != adminEdit {
@@ -418,7 +418,7 @@ func TestAdminModelHandleDeleteConfirm(t *testing.T) {
 	model.view = adminConfirmDelete
 	model.selected = 0
 
-	cancelMsg := tea.KeyMsg{Type: tea.KeyEsc}
+	cancelMsg := tea.KeyPressMsg{Code: tea.KeyEsc}
 	newModel, _ := model.handleDeleteConfirm(cancelMsg)
 	updatedModel := newModel.(*AdminModel)
 	if updatedModel.view != adminList {
@@ -427,7 +427,7 @@ func TestAdminModelHandleDeleteConfirm(t *testing.T) {
 
 	// Test 'n' (no)
 	model.view = adminConfirmDelete
-	noMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}}
+	noMsg := tea.KeyPressMsg{Code: 'n', Text: "n"}
 	newModel, _ = model.handleDeleteConfirm(noMsg)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.view != adminList {
@@ -437,7 +437,7 @@ func TestAdminModelHandleDeleteConfirm(t *testing.T) {
 	// Test 'y' (yes) - will delete the flashcard
 	model.view = adminConfirmDelete
 	model.selected = 0
-	yesMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}}
+	yesMsg := tea.KeyPressMsg{Code: 'y', Text: "y"}
 	newModel, _ = model.handleDeleteConfirm(yesMsg)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.view != adminList {
@@ -480,7 +480,7 @@ func TestAdminModelHandleBulkResetConfirm(t *testing.T) {
 	model := NewAdminModel(s, flashcards)
 	model.view = adminConfirmBulkReset
 
-	cancelMsg := tea.KeyMsg{Type: tea.KeyEsc}
+	cancelMsg := tea.KeyPressMsg{Code: tea.KeyEsc}
 	newModel, _ := model.handleBulkResetConfirm(cancelMsg)
 	updatedModel := newModel.(*AdminModel)
 	if updatedModel.view != adminList {
@@ -489,7 +489,7 @@ func TestAdminModelHandleBulkResetConfirm(t *testing.T) {
 
 	// Test 'n' (no)
 	model.view = adminConfirmBulkReset
-	noMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}}
+	noMsg := tea.KeyPressMsg{Code: 'n', Text: "n"}
 	newModel, _ = model.handleBulkResetConfirm(noMsg)
 	updatedModel = newModel.(*AdminModel)
 	if updatedModel.view != adminList {
@@ -522,8 +522,8 @@ func TestAdminModelBulkResetRevisitIn(t *testing.T) {
 
 	model := NewAdminModel(s, before)
 	model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'b'}})
-	updated, _ := model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	model.Update(tea.KeyPressMsg{Code: 'b', Text: "b"})
+	updated, _ := model.Update(tea.KeyPressMsg{Code: 'y', Text: "y"})
 	model = updated.(*AdminModel)
 
 	persisted, err := s.GetAllFlashcards()
@@ -554,7 +554,7 @@ func TestAdminModelBulkResetRevisitIn(t *testing.T) {
 		t.Errorf("reloaded table rows = %v, want two zero-day intervals", rows)
 	}
 	const success = "Reset RevisitIn to 0 for 2 flashcards"
-	if rendered := model.View(); !strings.Contains(rendered, success) {
+	if rendered := model.View().Content; !strings.Contains(rendered, success) {
 		t.Errorf("rendered view does not show %q: %q", success, rendered)
 	}
 }
@@ -575,14 +575,14 @@ func TestAdminModelView(t *testing.T) {
 
 	// Test list view
 	model.view = adminList
-	view := model.View()
+	view := model.View().Content
 	if !strings.Contains(view, questionOne) {
 		t.Error("Admin list should show the saved question")
 	}
 
 	// Test create view
 	model.view = adminCreate
-	view = model.View()
+	view = model.View().Content
 	if !strings.Contains(view, "Question:") {
 		t.Error("Create view should contain 'Question:'")
 	}
@@ -590,7 +590,7 @@ func TestAdminModelView(t *testing.T) {
 	// Test edit view
 	model.view = adminEdit
 	model.selected = 0
-	view = model.View()
+	view = model.View().Content
 	if !strings.Contains(view, "Question:") {
 		t.Error("Edit view should contain 'Question:'")
 	}
@@ -598,25 +598,25 @@ func TestAdminModelView(t *testing.T) {
 	// Test delete confirm view
 	model.view = adminConfirmDelete
 	model.selected = 0
-	view = model.View()
+	view = model.View().Content
 	if !strings.Contains(view, "Delete") {
 		t.Error("Delete confirm view should contain 'Delete'")
 	}
 
 	// Test bulk reset confirm view
 	model.view = adminConfirmBulkReset
-	view = model.View()
+	view = model.View().Content
 	if !strings.Contains(view, "RevisitIn") {
 		t.Error("Bulk reset confirm view should contain 'RevisitIn'")
 	}
 
 	model.view = adminList
 	model.status.SetError("Save failed")
-	if !strings.Contains(model.View(), "Save failed") {
+	if !strings.Contains(model.View().Content, "Save failed") {
 		t.Error("admin list should display the save error")
 	}
 	model.status.SetSuccess("Card saved")
-	view = model.View()
+	view = model.View().Content
 	if !strings.Contains(view, "Card saved") || strings.Contains(view, "Save failed") {
 		t.Error("success should replace the stale save error")
 	}
@@ -624,7 +624,7 @@ func TestAdminModelView(t *testing.T) {
 	// Test view with empty flashcards list
 	model.view = adminList
 	model.flashcards = []store.Flashcard{}
-	view = model.View()
+	view = model.View().Content
 	if !strings.Contains(view, "No flashcards") {
 		t.Error("View should show message when no flashcards")
 	}
@@ -723,7 +723,7 @@ func TestAdminModelHelpers(t *testing.T) {
 	model.questionInput.Focus()
 	model.answerInput.Blur()
 	model.revisitInput.Blur()
-	keyMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}}
+	keyMsg := tea.KeyPressMsg{Code: 'a', Text: "a"}
 	model.updateInputs(keyMsg)
 
 	// Test updateInputs with answer input focused
@@ -847,7 +847,7 @@ func TestReviewModelView(t *testing.T) {
 	model.width = 80
 	model.height = 24
 
-	view := model.View()
+	view := model.View().Content
 	if !strings.Contains(view, "Question:") {
 		t.Error("View should contain 'Question:'")
 	}
@@ -857,7 +857,7 @@ func TestReviewModelView(t *testing.T) {
 
 	// Test viewAnswer
 	model.view = viewAnswer
-	view = model.View()
+	view = model.View().Content
 	if !strings.Contains(view, "Answer:") {
 		t.Error("View should contain 'Answer:'")
 	}
@@ -865,7 +865,7 @@ func TestReviewModelView(t *testing.T) {
 	// Test viewRevisitIn
 	model.view = viewRevisitIn
 	model.resultMsg = "Revisit in 7 days"
-	view = model.View()
+	view = model.View().Content
 	if !strings.Contains(view, "Revisit in") {
 		t.Error("View should contain 'Revisit in'")
 	}
@@ -873,14 +873,14 @@ func TestReviewModelView(t *testing.T) {
 	// Test viewDone
 	model.view = viewDone
 	model.completionMsg = "Review complete 🎉🎉🎉"
-	view = model.View()
+	view = model.View().Content
 	if !strings.Contains(view, "Review complete") {
 		t.Error("View should contain 'Review complete'")
 	}
 
 	// Test quitting
 	model.quitting = true
-	view = model.View()
+	view = model.View().Content
 	if view != "Goodbye!" {
 		t.Errorf("View should return 'Goodbye!' when quitting, got: %s", view)
 	}
@@ -920,7 +920,7 @@ func TestReviewModelUpdate(t *testing.T) {
 	}
 
 	// Test quit key
-	quitMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}}
+	quitMsg := tea.KeyPressMsg{Code: 'q', Text: "q"}
 	newModel, _ = model.Update(quitMsg)
 	if newModel == nil {
 		t.Error("Update() should return a model")
@@ -933,7 +933,7 @@ func TestReviewModelUpdate(t *testing.T) {
 	// Test viewQuestion -> viewAnswer
 	model.view = viewQuestion
 	model.quitting = false
-	enterMsg := tea.KeyMsg{Type: tea.KeyEnter}
+	enterMsg := tea.KeyPressMsg{Code: tea.KeyEnter}
 	newModel, _ = model.Update(enterMsg)
 	updatedModel = newModel.(*ReviewModel)
 	if updatedModel.view != viewAnswer {
@@ -942,7 +942,7 @@ func TestReviewModelUpdate(t *testing.T) {
 
 	// Test viewAnswer -> correct
 	model.view = viewAnswer
-	correctMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'c'}}
+	correctMsg := tea.KeyPressMsg{Code: 'c', Text: "c"}
 	newModel, _ = model.Update(correctMsg)
 	updatedModel = newModel.(*ReviewModel)
 	if !updatedModel.correct[0] {
@@ -955,7 +955,7 @@ func TestReviewModelUpdate(t *testing.T) {
 	// Test viewAnswer -> incorrect
 	model.view = viewAnswer
 	model.current = 0
-	incorrectMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'i'}}
+	incorrectMsg := tea.KeyPressMsg{Code: 'i', Text: "i"}
 	newModel, _ = model.Update(incorrectMsg)
 	updatedModel = newModel.(*ReviewModel)
 	if updatedModel.correct[0] {
@@ -965,7 +965,7 @@ func TestReviewModelUpdate(t *testing.T) {
 	// Test viewRevisitIn -> select days
 	model.view = viewRevisitIn
 	model.current = 0
-	day7Msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'7'}}
+	day7Msg := tea.KeyPressMsg{Code: '7', Text: "7"}
 	newModel, _ = model.Update(day7Msg)
 	updatedModel = newModel.(*ReviewModel)
 	if updatedModel.revisitIn[0] != 7 {
@@ -984,7 +984,7 @@ func TestReviewModelUpdate(t *testing.T) {
 	// Test viewRevisitIn with different day keys
 	model.view = viewRevisitIn
 	model.current = 0
-	day1Msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'1'}}
+	day1Msg := tea.KeyPressMsg{Code: '1', Text: "1"}
 	newModel, _ = model.Update(day1Msg)
 	updatedModel = newModel.(*ReviewModel)
 	if updatedModel.revisitIn[0] != 1 {
@@ -993,7 +993,7 @@ func TestReviewModelUpdate(t *testing.T) {
 
 	model.view = viewRevisitIn
 	model.current = 0
-	day3Msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'3'}}
+	day3Msg := tea.KeyPressMsg{Code: '3', Text: "3"}
 	newModel, _ = model.Update(day3Msg)
 	updatedModel = newModel.(*ReviewModel)
 	if updatedModel.revisitIn[0] != 3 {
@@ -1002,7 +1002,7 @@ func TestReviewModelUpdate(t *testing.T) {
 
 	model.view = viewRevisitIn
 	model.current = 0
-	day9Msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'9'}}
+	day9Msg := tea.KeyPressMsg{Code: '9', Text: "9"}
 	newModel, _ = model.Update(day9Msg)
 	updatedModel = newModel.(*ReviewModel)
 	if updatedModel.revisitIn[0] != 9 {
@@ -1049,7 +1049,7 @@ func TestReviewModelUpdate(t *testing.T) {
 	model.width = 100
 	model.height = 30
 	model.view = viewQuestion
-	viewWide := model.View()
+	viewWide := model.View().Content
 	if viewWide == "" {
 		t.Error("View should return content")
 	}
@@ -1062,7 +1062,7 @@ func TestReviewModelUpdate(t *testing.T) {
 		model.correct[0] = true
 		model.correct[1] = false
 	}
-	viewDoneContent := model.View()
+	viewDoneContent := model.View().Content
 	// View should show review complete message, not "Goodbye!"
 	if strings.Contains(viewDoneContent, "Goodbye!") {
 		t.Error("View should not show 'Goodbye!' when not quitting")

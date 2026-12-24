@@ -6,7 +6,7 @@ package layout
 import (
 	"github.com/jae-labs/flashcards/internal/tui/theme"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 // CalculateContentWidth returns a responsive width capped at the maximum content width.
