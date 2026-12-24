@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   release:
-    uses: jae-labs/.github/.github/workflows/repo-flashcards-release-attest.yml@main
+    uses: jae-labs/.github/.github/workflows/repo-flashcards-release-attest.yml@e958c6bf5097caae9e970533c3ec545ef065035b # main
     permissions:
       contents: write
       id-token: write
