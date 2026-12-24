@@ -8,8 +8,8 @@ import (
 	"github.com/jae-labs/flashcards/internal/tui/layout"
 	"github.com/jae-labs/flashcards/internal/tui/theme"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 const (
@@ -50,7 +50,7 @@ func (m *FileSelectorModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch msg.String() {
 		case keys.CtrlC, keys.Q:
 			// User quit - return empty selection
@@ -100,9 +100,9 @@ func (m *FileSelectorModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *FileSelectorModel) View() string {
+func (m *FileSelectorModel) View() tea.View {
 	if m.confirmed {
-		return ""
+		return tea.NewView("")
 	}
 
 	// Use layout helper for content width
@@ -160,11 +160,11 @@ func (m *FileSelectorModel) View() string {
 			}
 		}
 
-		// Truncate long file paths for display
+		// Truncate long file paths to fit inside the border, padding, cursor, and checkbox.
 		displayFile := file
-		maxWidth := width - 10
-		if maxWidth < 20 {
-			maxWidth = 20
+		maxWidth := 40
+		if width > 0 {
+			maxWidth = max(width-10, 10)
 		}
 		if len(displayFile) > maxWidth {
 			displayFile = "..." + displayFile[len(displayFile)-maxWidth+3:]
@@ -198,7 +198,7 @@ func (m *FileSelectorModel) View() string {
 	exitMsg := theme.InfoStyle.Render("↑/↓: Navigate • Space: Toggle • Enter: Confirm • q: Quit")
 
 	// Center everything on screen using layout helper
-	return layout.CenterContent(m.width, m.height, frame.Render(s.String())+"\n"+exitMsg)
+	return tea.NewView(layout.CenterContent(m.width, m.height, frame.Render(s.String())+"\n"+exitMsg))
 }
 
 // areAllFilesSelected checks if all files (excluding "All Files" option) are selected

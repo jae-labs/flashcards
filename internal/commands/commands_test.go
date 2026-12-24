@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/bubbles/spinner"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/spinner"
+	tea "charm.land/bubbletea/v2"
 )
 
 func TestGetMarkdownFiles(t *testing.T) {
@@ -111,7 +111,7 @@ func TestGetMarkdownFiles(t *testing.T) {
 
 func TestGenerationStopsSpinnerAndKeepsResultAfterLateTick(t *testing.T) {
 	model := spinnerModel{spinner: spinner.New()}
-	if !strings.Contains(model.View(), "Generating flashcards") {
+	if !strings.Contains(model.View().Content, "Generating flashcards") {
 		t.Fatal("missing progress message during generation")
 	}
 	const result = "Failed to generate cards"
@@ -121,8 +121,8 @@ func TestGenerationStopsSpinnerAndKeepsResultAfterLateTick(t *testing.T) {
 			updated, quit = updated.Update(spinner.TickMsg{})
 		}
 		finished := updated.(spinnerModel)
-		if finished.msg != result || finished.View() != "" {
-			t.Fatalf("%s: message %q, spinner %q", step, finished.msg, finished.View())
+		if finished.msg != result || finished.View().Content != "" {
+			t.Fatalf("%s: message %q, spinner %q", step, finished.msg, finished.View().Content)
 		}
 		if quit == nil {
 			t.Fatalf("%s: missing quit command", step)

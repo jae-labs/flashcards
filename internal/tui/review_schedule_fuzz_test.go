@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jae-labs/flashcards/internal/store"
 )
@@ -45,7 +45,7 @@ func FuzzReviewScheduleKeepsEachCardInterval(f *testing.F) {
 			// A scheduling key cannot commit while the question is shown.
 			model.Update(runeKey('1'))
 			assertSchedule("before reveal", i)
-			model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+			model.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 			if choice.key != 'i' {
 				model.Update(runeKey('c'))
 				model.Update(runeKey('2')) // Not an advertised interval.

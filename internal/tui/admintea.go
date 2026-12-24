@@ -11,12 +11,12 @@ import (
 	"github.com/jae-labs/flashcards/internal/tui/layout"
 	"github.com/jae-labs/flashcards/internal/tui/theme"
 
-	"github.com/charmbracelet/bubbles/help"
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/table"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/help"
+	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/table"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 // AdminModel provides CRUD management of flashcards.
@@ -122,6 +122,7 @@ func NewAdminModel(storeRef *store.Store, flashcards []store.Flashcard) *AdminMo
 		table.WithColumns(columns),
 		table.WithRows(rows),
 		table.WithFocused(true),
+		table.WithWidth(96),
 		table.WithHeight(15),
 	)
 
@@ -177,8 +178,9 @@ func (m *AdminModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			{Title: "Revisit In", Width: revisitInWidth},
 		})
 
-		// Calculate table height using layout helper
+		// Calculate table dimensions using layout helper
 		tableHeight := layout.CalculateTableHeight(m.height)
+		m.table.SetWidth(max(frameWidth-4, 0))
 		m.table.SetHeight(tableHeight)
 
 		// Update rows with new column widths
@@ -186,7 +188,7 @@ func (m *AdminModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.table.SetRows(rows)
 		return m, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch m.view {
 		case adminList:
 			return m.handleListView(msg)
@@ -203,7 +205,7 @@ func (m *AdminModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *AdminModel) handleListView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *AdminModel) handleListView(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(msg, m.keys.Quit):
 		return m, tea.Quit
@@ -263,7 +265,7 @@ func (m *AdminModel) handleListView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 }
 
-func (m *AdminModel) handleCreateView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *AdminModel) handleCreateView(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(msg, m.keys.Cancel):
 		m.view = adminList
@@ -281,7 +283,7 @@ func (m *AdminModel) handleCreateView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *AdminModel) handleEditView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *AdminModel) handleEditView(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(msg, m.keys.Cancel):
 		m.view = adminList
@@ -299,7 +301,7 @@ func (m *AdminModel) handleEditView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *AdminModel) handleDeleteConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *AdminModel) handleDeleteConfirm(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(msg, m.keys.Cancel):
 		m.view = adminList
@@ -315,7 +317,7 @@ func (m *AdminModel) handleDeleteConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *AdminModel) handleBulkResetConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *AdminModel) handleBulkResetConfirm(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(msg, m.keys.Cancel):
 		m.view = adminList
@@ -331,7 +333,7 @@ func (m *AdminModel) handleBulkResetConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd)
 	return m, nil
 }
 
-func (m *AdminModel) View() string {
+func (m *AdminModel) View() tea.View {
 	// Set max content width using layout helper
 	width := layout.CalculateContentWidth(m.width)
 
@@ -403,7 +405,7 @@ func (m *AdminModel) View() string {
 		framedContent += "\n" + exitMsg
 	}
 
-	return layout.CenterContent(m.width, m.height, framedContent)
+	return tea.NewView(layout.CenterContent(m.width, m.height, framedContent))
 }
 
 // helpers

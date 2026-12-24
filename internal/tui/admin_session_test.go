@@ -8,7 +8,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jae-labs/flashcards/internal/store"
 )
@@ -26,7 +26,7 @@ func TestAdminSessionCreatesAndDeletesOnlyTheSelectedCard(t *testing.T) {
 	model.Update(tea.WindowSizeMsg{Width: 100, Height: 25})
 	requireScreen := func(want string) {
 		t.Helper()
-		if screen := model.View(); !strings.Contains(screen, want) {
+		if screen := model.View().Content; !strings.Contains(screen, want) {
 			t.Fatalf("screen missing %q:\n%s", want, screen)
 		}
 	}
@@ -47,10 +47,12 @@ func TestAdminSessionCreatesAndDeletesOnlyTheSelectedCard(t *testing.T) {
 		t.Fatalf("actions on an empty deck created rows: %+v", cards)
 	}
 
-	tab := tea.KeyMsg{Type: tea.KeyTab}
-	enter := tea.KeyMsg{Type: tea.KeyEnter}
+	tab := tea.KeyPressMsg{Code: tea.KeyTab}
+	enter := tea.KeyPressMsg{Code: tea.KeyEnter}
 	typeText := func(value string) {
-		model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(value)})
+		for _, r := range value {
+			model.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+		}
 	}
 	create := func(question, answer, days string) {
 		t.Helper()
@@ -78,10 +80,10 @@ func TestAdminSessionCreatesAndDeletesOnlyTheSelectedCard(t *testing.T) {
 		t.Fatalf("saved cards = %+v; want %+v", cards, want)
 	}
 
-	model.Update(tea.KeyMsg{Type: tea.KeyPgDown})
+	model.Update(tea.KeyPressMsg{Code: tea.KeyPgDown})
 	model.Update(runeKey('d'))
 	requireScreen(fmt.Sprintf("Delete Flashcard ID %d?", cards[1].ID))
-	model.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	if got := storedCards(); !slices.Equal(got, cards) {
 		t.Fatalf("canceling delete changed the deck: %+v", got)
 	}
@@ -124,7 +126,7 @@ func TestAdminReloadRecoversAfterTemporaryReadFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	model.Update(runeKey('r'))
-	recovered := model.View()
+	recovered := model.View().Content
 	if !strings.Contains(recovered, "Table refreshed") || strings.Contains(recovered, "no such table") ||
 		!strings.Contains(recovered, initial.Question) || !strings.Contains(recovered, next.Question) {
 		t.Fatalf("recovered refresh should show success and both cards: %q", recovered)
@@ -152,7 +154,7 @@ func TestAdminViewRendersShortUnicodeText(t *testing.T) {
 	}
 	model := NewAdminModel(database, cards)
 	model.Update(tea.WindowSizeMsg{Width: terminalWidth, Height: 25})
-	screen := model.View()
+	screen := model.View().Content
 
 	if !utf8.ValidString(screen) || strings.ContainsRune(screen, utf8.RuneError) {
 		t.Error("table rendering corrupted a character")

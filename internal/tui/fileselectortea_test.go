@@ -2,13 +2,20 @@ package tui
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/jae-labs/flashcards/internal/tui/keys"
 )
+
+var ansiEscapePattern = regexp.MustCompile(`\x1b\[[0-9;]*[a-zA-Z]`)
+
+func stripANSI(s string) string {
+	return ansiEscapePattern.ReplaceAllString(s, "")
+}
 
 const (
 	fileOne   = "/file1.md"
@@ -68,14 +75,16 @@ func TestFileSelectorNavigatesWithKeys(t *testing.T) {
 			m := NewFileSelectorModel(files)
 			m.cursor = tt.initialCursor
 
-			msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{}, Alt: false}
+			msg := tea.KeyPressMsg{}
 			switch tt.key {
 			case keys.Up:
-				msg.Type = tea.KeyUp
+				msg.Code = tea.KeyUp
 			case keys.Down:
-				msg.Type = tea.KeyDown
+				msg.Code = tea.KeyDown
 			default:
-				msg.Runes = []rune(tt.key)
+				r := []rune(tt.key)[0]
+				msg.Code = r
+				msg.Text = tt.key
 			}
 
 			updatedModel, _ := m.Update(msg)
@@ -94,7 +103,7 @@ func TestFileSelectorTogglesCurrentFile(t *testing.T) {
 	model.cursor = 1 // Position on first actual file
 
 	// Toggle selection with space
-	msg := tea.KeyMsg{Type: tea.KeySpace}
+	msg := tea.KeyPressMsg{Code: tea.KeySpace}
 	updatedModel, _ := model.Update(msg)
 	m := updatedModel.(*FileSelectorModel)
 
@@ -115,12 +124,12 @@ func TestFileSelectorTogglesCurrentFile(t *testing.T) {
 func TestFileSelectorTogglesAllFiles(t *testing.T) {
 	files := []string{fileOne, fileTwo}
 	model := NewFileSelectorModel(files)
-	if view := model.View(); !strings.Contains(view, "All Files") {
+	if view := model.View().Content; !strings.Contains(view, "All Files") {
 		t.Errorf("missing all-files option: %q", view)
 	}
 
 	// Toggle "All Files" to select all
-	msg := tea.KeyMsg{Type: tea.KeySpace}
+	msg := tea.KeyPressMsg{Code: tea.KeySpace}
 	updatedModel, _ := model.Update(msg)
 	m := updatedModel.(*FileSelectorModel)
 
@@ -143,7 +152,7 @@ func TestFileSelectorConfirmsSelectedFiles(t *testing.T) {
 	model := NewFileSelectorModel(files)
 	model.selected[fileOne] = true
 
-	msg := tea.KeyMsg{Type: tea.KeyEnter}
+	msg := tea.KeyPressMsg{Code: tea.KeyEnter}
 	updatedModel, cmd := model.Update(msg)
 	m := updatedModel.(*FileSelectorModel)
 
@@ -163,24 +172,17 @@ func TestFileSelectorConfirmsSelectedFiles(t *testing.T) {
 func TestFileSelectorQuitsWithKeyboardShortcuts(t *testing.T) {
 	tests := []struct {
 		name string
-		key  tea.KeyType
+		msg  tea.KeyPressMsg
 	}{
-		{"quit with q", tea.KeyRunes},
-		{"quit with ctrl+c", tea.KeyCtrlC},
+		{"quit with q", tea.KeyPressMsg{Code: 'q', Text: "q"}},
+		{"quit with ctrl+c", tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			m := NewFileSelectorModel([]string{fileOne})
 
-			var msg tea.Msg
-			if tt.key == tea.KeyRunes {
-				msg = tea.KeyMsg{Type: tt.key, Runes: []rune("q")}
-			} else {
-				msg = tea.KeyMsg{Type: tt.key}
-			}
-
-			updatedModel, cmd := m.Update(msg)
+			updatedModel, cmd := m.Update(tt.msg)
 			updated := updatedModel.(*FileSelectorModel)
 
 			if !updated.confirmed {
@@ -205,15 +207,15 @@ func TestFileSelectorPreservesSelectionOnResize(t *testing.T) {
 	}
 	model := NewFileSelectorModel(files)
 	for range 24 {
-		model.Update(tea.KeyMsg{Type: tea.KeyDown})
+		model.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	}
-	model.Update(tea.KeyMsg{Type: tea.KeySpace})
+	model.Update(tea.KeyPressMsg{Code: tea.KeySpace})
 
 	const width = 80
 	for _, height := range []int{20, 21, 7, 24} {
 		t.Run(fmt.Sprint(height), func(t *testing.T) {
 			model.Update(tea.WindowSizeMsg{Width: width, Height: height})
-			view := model.View()
+			view := stripANSI(model.View().Content)
 			for _, text := range []string{"❯ ☑ " + files[23], "Enter: Confirm", "Selected: 1 file(s)"} {
 				if !strings.Contains(view, text) {
 					t.Errorf("view should contain %q, got:\n%s", text, view)
@@ -222,9 +224,9 @@ func TestFileSelectorPreservesSelectionOnResize(t *testing.T) {
 		})
 	}
 
-	model.Update(tea.KeyMsg{Type: tea.KeyUp})
-	model.Update(tea.KeyMsg{Type: tea.KeySpace})
-	model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	model.Update(tea.KeyPressMsg{Code: tea.KeyUp})
+	model.Update(tea.KeyPressMsg{Code: tea.KeySpace})
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if got, want := model.GetSelectedFiles(), []string{files[22], files[23]}; !slices.Equal(got, want) {
 		t.Errorf("selected files = %v, want %v", got, want)
 	}
@@ -234,7 +236,7 @@ func TestFileSelectorHidesViewAfterConfirmation(t *testing.T) {
 	model := NewFileSelectorModel([]string{fileOne})
 	model.confirmed = true
 
-	view := model.View()
+	view := model.View().Content
 
 	if view != "" {
 		t.Errorf("View() after confirm = %q, want empty string", view)

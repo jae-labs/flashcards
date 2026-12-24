@@ -4,7 +4,7 @@ package components
 import (
 	"fmt"
 
-	"github.com/charmbracelet/bubbles/textinput"
+	"charm.land/bubbles/v2/textinput"
 	"github.com/jae-labs/flashcards/internal/tui/theme"
 )
 

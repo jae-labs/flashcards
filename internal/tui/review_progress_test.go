@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/jae-labs/flashcards/internal/store"
 )
 
@@ -17,7 +17,7 @@ func TestReviewCountdownRemainsVisibleAcrossCards(t *testing.T) {
 	model := NewReviewModel([]store.Flashcard{{Question: firstQuestion}, {Question: secondQuestion}})
 	assertPrompt := func(question string) {
 		t.Helper()
-		view := model.View()
+		view := model.View().Content
 		for _, want := range []string{question, "q: Quit", string(model.progress.Empty)} {
 			if !strings.Contains(view, want) {
 				t.Errorf("prompt, controls or countdown %q missing in %q", want, view)
@@ -30,7 +30,7 @@ func TestReviewCountdownRemainsVisibleAcrossCards(t *testing.T) {
 	model.Update(tea.WindowSizeMsg{Width: narrowWidth, Height: viewportHeight})
 	assertPrompt(firstQuestion)
 
-	model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	model.Update(runeKey('i'))
 	assertPrompt(secondQuestion)
 	model.Update(tea.WindowSizeMsg{Width: wideWidth, Height: viewportHeight})

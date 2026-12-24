@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jae-labs/flashcards/internal/store"
 )
 
-func runeKey(r rune) tea.KeyMsg {
-	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}}
+func runeKey(r rune) tea.KeyPressMsg {
+	return tea.KeyPressMsg{Code: r, Text: string(r)}
 }
 
 func TestAdminKeyboardNavigationAndReset(t *testing.T) {
@@ -37,14 +37,14 @@ func TestAdminKeyboardNavigationAndReset(t *testing.T) {
 	model := NewAdminModel(database, cards)
 	model.Update(tea.WindowSizeMsg{Width: 100, Height: 25})
 	for _, event := range []struct {
-		key  tea.KeyType
+		key  rune
 		want int
 	}{
 		{tea.KeyPgDown, 2},
 		{tea.KeyPgUp, 0},
 		{tea.KeyDown, 1},
 	} {
-		model.Update(tea.KeyMsg{Type: event.key})
+		model.Update(tea.KeyPressMsg{Code: event.key})
 		if model.selected != event.want {
 			t.Fatalf("key %v selected row %d, want %d", event.key, model.selected, event.want)
 		}
@@ -54,17 +54,17 @@ func TestAdminKeyboardNavigationAndReset(t *testing.T) {
 	if model.view != adminCreate || model.questionInput.Value() != "Q" {
 		t.Errorf("create form did not accept typing; view %v, question %q", model.view, model.questionInput.Value())
 	}
-	model.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	model.Update(runeKey('e'))
 	if model.view != adminEdit || model.questionInput.Value() != cards[1].Question {
 		t.Errorf("edit form did not load selected card; view %v, question %q", model.view, model.questionInput.Value())
 	}
 	model.revisitInput.SetValue("oops")
-	model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if model.view != adminEdit || model.status.Error != "invalid days" {
 		t.Errorf("bad interval should leave the edit form open: view %v, error %q", model.view, model.status.Error)
 	}
-	model.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	model.Update(runeKey('d'))
 	model.Update(runeKey('n'))
 	if model.view != adminList || len(model.flashcards) != len(cards) {
@@ -99,11 +99,11 @@ func TestAdminReportsClosedDatabaseWithoutClaimingSuccess(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		choose     rune
-		confirm    tea.KeyMsg
+		confirm    tea.KeyPressMsg
 		remainView adminView
 	}{
-		{"create", 'c', tea.KeyMsg{Type: tea.KeyEnter}, adminCreate},
-		{"edit", 'e', tea.KeyMsg{Type: tea.KeyEnter}, adminEdit},
+		{"create", 'c', tea.KeyPressMsg{Code: tea.KeyEnter}, adminCreate},
+		{"edit", 'e', tea.KeyPressMsg{Code: tea.KeyEnter}, adminEdit},
 		{"delete", 'd', runeKey('y'), adminConfirmDelete},
 		{"reset", 'b', runeKey('y'), adminList},
 	} {
@@ -130,21 +130,23 @@ func TestFileSelectorShowsSelectedFilesAndScrollsLongPaths(t *testing.T) {
 	files := []string{"a.md", "b.md", "c.md", "d.md", "e.md", "f.md", longPath}
 	model := NewFileSelectorModel(files)
 	model.Update(tea.WindowSizeMsg{Width: 29, Height: 21})
-	model.Update(tea.KeyMsg{Type: tea.KeySpace})
+	model.Update(tea.KeyPressMsg{Code: tea.KeySpace})
 
-	view := model.View()
+	view := stripANSI(model.View().Content)
+	collapsed := strings.Join(strings.Fields(strings.ReplaceAll(view, "│", " ")), " ")
 	for _, want := range []string{"☑", "Selected: 7 file(s)", "Showing 1-6 of 8 files"} {
-		if !strings.Contains(view, want) {
+		if !strings.Contains(collapsed, want) {
 			t.Errorf("initial selection missing %q:\n%s", want, view)
 		}
 	}
 	for range files {
-		model.Update(tea.KeyMsg{Type: tea.KeyDown})
+		model.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	}
-	view = model.View()
-	if !strings.Contains(view, "Showing 3-8 of 8 files") ||
-		!strings.Contains(view, "final-file.md") || !strings.Contains(view, "...") ||
-		strings.Contains(view, longPath) {
+	view = stripANSI(model.View().Content)
+	collapsed = strings.Join(strings.Fields(strings.ReplaceAll(view, "│", " ")), " ")
+	if !strings.Contains(collapsed, "Showing 3-8 of 8 files") ||
+		!strings.Contains(collapsed, "final-file.md") || !strings.Contains(collapsed, "...") ||
+		strings.Contains(collapsed, longPath) {
 		t.Errorf("expected the last selected file to scroll into view with a shortened path:\n%s", view)
 	}
 }
