@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite"
 )
 
 // Store manages the database connection and operations for flashcards
@@ -16,7 +16,7 @@ type Store struct {
 // NewStore creates a new Store instance with the specified database file
 // It automatically creates the flashcards table if it doesn't exist
 func NewStore(dbName string) (*Store, error) {
-	db, err := sql.Open("sqlite3", dbName)
+	db, err := sql.Open("sqlite", dbName)
 	if err != nil {
 		return nil, err
 	}

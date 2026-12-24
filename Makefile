@@ -19,7 +19,7 @@ help: ## Show this help message
 build: ## Build the binary
 	@echo "Building $(BINARY_NAME)..."
 	@mkdir -p $(BUILD_DIR)
-	@cd $(CMD_DIR) && CGO_ENABLED=1 $(GO) build $(GOFLAGS) -ldflags="$(LDFLAGS)" -o ../../$(BUILD_DIR)/$(BINARY_NAME)
+	@cd $(CMD_DIR) && CGO_ENABLED=0 $(GO) build $(GOFLAGS) -ldflags="$(LDFLAGS)" -o ../../$(BUILD_DIR)/$(BINARY_NAME)
 	@echo "Build complete: $(BUILD_DIR)/$(BINARY_NAME)"
 
 test: ## Run tests
@@ -53,7 +53,7 @@ run: build ## Build and run
 	@./$(BUILD_DIR)/$(BINARY_NAME)
 
 dev: ## Run from source
-	@cd $(CMD_DIR) && CGO_ENABLED=1 $(GO) run .
+	@cd $(CMD_DIR) && CGO_ENABLED=0 $(GO) run .
 
 generate: build ## Generate flashcards from markdown
 	@./$(BUILD_DIR)/$(BINARY_NAME) generate --path ./
