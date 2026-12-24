@@ -20,7 +20,7 @@ concurrency:
 jobs:
   publish-coverage:
     name: Publish coverage
-    uses: jae-labs/.github/.github/workflows/repo-flashcards-coverage.yml@e958c6bf5097caae9e970533c3ec545ef065035b # main
+    uses: jae-labs/.github/.github/workflows/repo-flashcards-coverage.yml@95ba8b01a2563444b3d37fbeee80b379238bf777 # main
     permissions:
       contents: read
       id-token: write
