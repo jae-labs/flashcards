@@ -40,7 +40,7 @@ def main():
     arch = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
     host = (platform.system().lower(), arch.get(platform.machine().lower()))
     target = (args.os, args.arch)
-    if host != target and (not args.allow_cross or host[0] != args.os):
+    if host != target and not args.allow_cross:
         parser.error(f"{target[0]}/{target[1]} requires a native runner, got {host[0]}/{host[1]}")
 
     name = f"flashcards-{args.os}-{args.arch}"

@@ -35,7 +35,7 @@ Designed for simplicity, privacy, and security. Runs entirely offline and stores
 
 - **Runtime & CLI:** Go, Cobra
 - **UI:** Bubble Tea, Bubbles, Lip Gloss
-- **Storage & AI:** SQLite (`go-sqlite3`), local Ollama API
+- **Storage & AI:** SQLite (`modernc.org/sqlite`), local Ollama API
 
 ## Quick Start
 

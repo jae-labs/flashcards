@@ -19,7 +19,7 @@ func TestNewStoreRejectsDirectoryAsDatabase(t *testing.T) {
 
 func TestNewStoreRejectsSchemaWithoutReviewColumn(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "legacy.db")
-	db, err := sql.Open("sqlite3", path)
+	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestNewStoreRejectsSchemaWithoutReviewColumn(t *testing.T) {
 }
 
 func TestListFilesRejectsNullFilename(t *testing.T) {
-	db, err := sql.Open("sqlite3", ":memory:")
+	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatal(err)
 	}
