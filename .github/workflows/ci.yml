@@ -14,7 +14,7 @@ concurrency:
 jobs:
   shared-ci:
     name: Organization CI
-    uses: jae-labs/.github/.github/workflows/reusable-ci-go.yml@75a38c2ee3059ffebb6d359cca8e1c28efa37c21 # main
+    uses: jae-labs/.github/.github/workflows/reusable-ci-go.yml@ab8cf3f606b19477a4c748eb94724ed561262a90 # main
     permissions:
       contents: read
       pull-requests: read
@@ -32,7 +32,7 @@ jobs:
     permissions: {}
     steps:
       - name: Require all CI jobs to succeed
-        uses: jae-labs/.github/.github/actions/ci-gate-results@75a38c2ee3059ffebb6d359cca8e1c28efa37c21 # main
+        uses: jae-labs/.github/.github/actions/ci-gate-results@ab8cf3f606b19477a4c748eb94724ed561262a90 # main
         with:
           expected: >-
             {
